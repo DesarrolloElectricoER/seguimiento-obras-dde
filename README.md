@@ -14,7 +14,8 @@ App web para seguir los trámites de obras de la Dirección de Desarrollo Eléct
 | `public/config.js` | URL y clave publicable de Supabase (no es secreta). |
 | `public/vendor/supabase.js` | Librería supabase-js 2.120.1. |
 | `build.py` | Genera `public/index.html` desde `src/index.html`. |
-| `supabase/` | Migraciones SQL y la función `admin-usuarios`. |
+| `supabase/esquema.sql` | Esquema completo de la base (tablas, reglas, historial, fotos). |
+| `supabase/functions/admin-usuarios/` | Función para alta, contraseña y baja de usuarios. |
 
 Después de cambiar `src/index.html`: `python3 build.py`, commit y push.
 
