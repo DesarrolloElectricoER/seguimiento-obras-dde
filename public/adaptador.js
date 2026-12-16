@@ -11,6 +11,28 @@
   let avisarListo;
   const listo = new Promise((r) => (avisarListo = r));
 
+  // ---------- caché local (para abrir al instante) ----------
+  const CK = "dde-cache-v1";
+  const cache = {
+    leer() { try { return JSON.parse(localStorage.getItem(CK)) || null; } catch { return null; } },
+    guardar(o) { try { localStorage.setItem(CK, JSON.stringify(o)); } catch {} },
+    borrar() { try { localStorage.removeItem(CK); } catch {} },
+  };
+  let C0 = cache.leer();
+  let guardarT;
+  function guardarCache() {
+    clearTimeout(guardarT);
+    guardarT = setTimeout(() => { guardarT = null; guardarAhora(); }, 500);
+  }
+  function guardarAhora() {
+    if (!perfil) return;
+    const cols = {};
+    for (const c in colecciones) cols[c] = { filas: [...colecciones[c].mapa], max: colecciones[c].max || "" };
+    cache.guardar({ uid: perfil.id, perfil, cols });
+  }
+  addEventListener("pagehide", () => { if (guardarT) { clearTimeout(guardarT); guardarT = null; guardarAhora(); } });
+  function mostrarApp() { document.getElementById("dde-cubre")?.remove(); }
+
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const clon = (v) => JSON.parse(JSON.stringify(v));
@@ -100,22 +122,49 @@
   }
 
   async function entrar() {
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) return pantallaIngreso();
-    const { data, error } = await sb.from("perfiles").select("*").eq("id", user.id).maybeSingle();
-    if (error || !data || !data.activo) {
-      const d = capa(`<div class="dde-card">${logo}<h2>Cuenta sin habilitar</h2>
-        <p>${error ? "No se pudo leer tu perfil: " + esc(error.message) : "Tu cuenta existe pero todavía no está habilitada. Pedile a quien administra la app que la active."}</p>
-        <button class="dde-btn dde-sec" data-s>Salir</button></div>`);
-      d.querySelector("[data-s]").onclick = salir;
+    // 1) Sesión guardada en el navegador (sin red). Si hay perfil en caché, la app abre al instante.
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { cache.borrar(); C0 = null; return pantallaIngreso(); }
+    if (C0 && C0.uid === session.user.id && C0.perfil?.activo) {
+      perfil = C0.perfil;
+      barraUsuario();
+      mostrarApp();
+      avisarListo();
+      verificarPerfil(session.user.id); // en segundo plano
       return;
     }
+    C0 = null;
+    // 2) Sin caché: leer el perfil antes de mostrar nada.
+    const { data, error } = await sb.from("perfiles").select("*").eq("id", session.user.id).maybeSingle();
+    if (error && /JWT|token|expired/i.test(error.message)) { await sb.auth.signOut(); return pantallaIngreso(); }
+    if (error || !data || !data.activo) return sinHabilitar(error);
     perfil = data;
     barraUsuario();
+    mostrarApp();
     avisarListo();
   }
 
+  async function verificarPerfil(uid) {
+    const { data, error } = await sb.from("perfiles").select("*").eq("id", uid).maybeSingle();
+    if (error) { if (/JWT|token|expired/i.test(error.message)) salir(); return; }
+    if (!data || !data.activo) { cache.borrar(); return salir(); }
+    if (data.admin !== perfil.admin) { perfil = data; guardarCache(); location.reload(); return; }
+    perfil = data;
+    const n = document.querySelector(".dde-user span");
+    if (n) n.textContent = perfil.nombre || perfil.email;
+    guardarCache();
+  }
+
+  function sinHabilitar(error) {
+    mostrarApp();
+    const d = capa(`<div class="dde-card">${logo}<h2>Cuenta sin habilitar</h2>
+      <p>${error ? "No se pudo leer tu perfil: " + esc(error.message) : "Tu cuenta existe pero todavía no está habilitada. Pedile a quien administra la app que la active."}</p>
+      <button class="dde-btn dde-sec" data-s>Salir</button></div>`);
+    d.querySelector("[data-s]").onclick = salir;
+  }
+
   async function salir() {
+    cache.borrar();
     await sb.auth.signOut();
     location.reload();
   }
@@ -263,7 +312,7 @@
           if (error) throw error;
         }
         rm.className = "dde-msg ok"; rm.textContent = `Listo: ${filas.length} expedientes cargados.`;
-        recargar("exps");
+        recargar("exps", true);
       } catch (e) { rm.className = "dde-msg"; rm.textContent = "No se pudo cargar: " + (e.message || e); }
     };
     lista();
@@ -271,12 +320,24 @@
 
   // ---------- base de datos (forma de colección/documento) ----------
   const colecciones = {}; // nombre -> { mapa: Map, oyentes: [], canal }
-  async function leerTodo(t) {
+  async function leerTodo(t, desde) {
     const out = [];
-    for (let desde = 0; ; desde += 1000) {
-      const { data, error } = await sb.from(t).select("id,data").range(desde, desde + 999);
+    for (let i = 0; ; i += 1000) {
+      let q = sb.from(t).select("id,data,updated_at").order("id").range(i, i + 999);
+      if (desde) q = q.gte("updated_at", desde);
+      const { data, error } = await q;
       if (error) throw error;
       out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  }
+  async function leerIds(t) {
+    const out = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await sb.from(t).select("id").order("id").range(i, i + 999);
+      if (error) throw error;
+      out.push(...data.map((x) => x.id));
       if (data.length < 1000) break;
     }
     return out;
@@ -290,32 +351,44 @@
       for (const [ok] of col.oyentes) try { ok(snap); } catch (e) { console.error(e); }
     }, 30);
   }
-  async function recargar(c) {
+  // Trae solo lo que cambió desde la última vez (y la lista de ids, para enterarse de los borrados).
+  async function recargar(c, completo) {
     const col = colecciones[c];
     if (!col) return;
-    try {
-      const filas = await leerTodo(c);
-      col.mapa = new Map(filas.map((f) => [f.id, f.data]));
-      col.ultima = Date.now();
-      emitir(c);
-    } catch (e) {
-      for (const [, er] of col.oyentes) er && er(e);
-    }
+    if (col.cargando) return col.cargando;
+    col.cargando = (async () => {
+      try {
+        const desde = !completo && col.max ? col.max : null;
+        const [filas, ids] = await Promise.all([leerTodo(c, desde), desde ? leerIds(c) : null]);
+        if (!desde) col.mapa = new Map();
+        for (const f of filas) { col.mapa.set(f.id, f.data); if (f.updated_at > (col.max || "")) col.max = f.updated_at; }
+        if (ids) { const vivos = new Set(ids); for (const id of [...col.mapa.keys()]) if (!vivos.has(id)) col.mapa.delete(id); }
+        col.ultima = Date.now();
+        if (!desde || filas.length || ids) emitir(c);
+        guardarCache();
+      } catch (e) {
+        if (!col.ultima) for (const [, er] of col.oyentes) er && er(e);
+      } finally { col.cargando = null; }
+    })();
+    return col.cargando;
   }
   function coleccion(c) {
     return {
       onSnapshot(ok, er) {
         let col = colecciones[c];
         if (!col) {
-          col = colecciones[c] = { mapa: new Map(), oyentes: [], ultima: 0 };
+          const guardado = C0 && C0.cols && C0.cols[c];
+          col = colecciones[c] = { mapa: new Map(guardado ? guardado.filas : []), max: guardado ? guardado.max : "", oyentes: [], ultima: guardado ? 1 : 0 };
           col.canal = sb.channel("cambios-" + c)
             .on("postgres_changes", { event: "*", schema: "public", table: c }, (p) => {
               if (p.eventType === "DELETE") col.mapa.delete(p.old.id);
-              else if (p.new && p.new.data) col.mapa.set(p.new.id, p.new.data);
+              else if (p.new && p.new.data) { col.mapa.set(p.new.id, p.new.data); if (p.new.updated_at > (col.max || "")) col.max = p.new.updated_at; }
               else return recargar(c);
               emitir(c);
+              guardarCache();
             })
-            .subscribe((estado) => { if (estado === "SUBSCRIBED" && col.ultima) recargar(c); });
+            .subscribe((estado) => { if (estado === "SUBSCRIBED" && col.ultima > 1) recargar(c); });
+          if (guardado) setTimeout(() => ok({ docs: [...col.mapa].map(([id, d]) => ({ id, data: () => clon(d) })) }));
           recargar(c);
         } else if (col.ultima) setTimeout(() => ok({ docs: [...col.mapa].map(([id, d]) => ({ id, data: () => clon(d) })) }));
         const par = [ok, er];
@@ -340,13 +413,13 @@
           const { error } = await sb.from(c).upsert({ id, data });
           if (error) throw new Error(error.message);
           const col = colecciones[c];
-          if (col) { col.mapa.set(id, data); emitir(c); }
+          if (col) { col.mapa.set(id, data); emitir(c); guardarCache(); }
         },
         async delete() {
           const { error } = await sb.from(c).delete().eq("id", id);
           if (error) throw new Error(error.message);
           const col = colecciones[c];
-          if (col) { col.mapa.delete(id); emitir(c); }
+          if (col) { col.mapa.delete(id); emitir(c); guardarCache(); }
         },
       };
     },
