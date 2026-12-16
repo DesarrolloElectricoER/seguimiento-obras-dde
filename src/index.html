@@ -93,8 +93,18 @@ details.mig{margin:12px 0;background:var(--zone);padding:10px 14px}details.mig s
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.br{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.2em}}
 .xl-ov{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:grid;place-items:start center;padding:20px;overflow:auto}.xl-card{background:var(--bg);color:var(--ink);border-radius:10px;padding:22px;width:min(1000px,100%)}.xl-card h2{margin:0 0 8px}.xl-r{color:var(--red,#b3261e)}.xl-tw{max-height:60vh;overflow:auto;border:1px solid var(--line);margin:8px 0}.xl-card table{width:100%;border-collapse:collapse;font-size:14px}.xl-card th,.xl-card td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}.xl-card th{position:sticky;top:0;background:var(--zone);color:var(--ink)}.xl-card input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--gr2)}.xl-card ul{margin:0;padding-left:16px}.xl-er{background:light-dark(#fdecea,#3a1e1e)}.xl-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.xl-all{display:inline-flex;gap:6px;align-items:center}
 .spider .sp-area{fill:transparent;pointer-events:none}.spider:hover .sp-area,.spider:focus-within .sp-area{pointer-events:all}.spider a{transition:transform .18s ease}.spider:hover a,.spider:focus-within a{transform:translate(var(--dx),var(--dy))}.spider .sp-leg{stroke:#4b5a64;opacity:0;transition:opacity .18s}.spider:hover .sp-leg,.spider:focus-within .sp-leg{opacity:.7}.spider .sp-n{fill:#2b3338;stroke:#fff;stroke-width:.6;paint-order:stroke;font-weight:700;pointer-events:none;font-family:Archivo,sans-serif}.spider:hover .sp-n,.spider:focus-within .sp-n{opacity:0}.spider{outline:none}
+.ftg{display:none}
+@media(max-width:600px){
+.top{padding:8px 14px;gap:8px}.logo b{font-size:17px}.logo span{font-size:11px}
+nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 6px}nav::-webkit-scrollbar{display:none}
+nav a{white-space:nowrap;flex:0 0 auto;font-size:13px;padding:10px 10px;min-height:42px}
+.ftg{display:flex;width:100%;justify-content:space-between;align-items:center;margin:0 0 10px}
+.filt.cerr{display:none}
+nav a.new{position:fixed;right:14px;bottom:14px;z-index:40;margin:0;border-radius:26px;padding:12px 18px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-weight:600}
+main{padding-bottom:70px}
+}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=(c.closest('table').rows[0].cells[i]?.textContent||'').replace(/[\u2190-\u21FF\u25B2-\u25BF]/g,'').trim()}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top"><div class="logo"><b>ER</b><span>Secretaría de Energía<br>Desarrollo Eléctrico</span></div>
@@ -102,7 +112,8 @@ details.mig{margin:12px 0;background:var(--zone);padding:10px 14px}details.mig s
 <nav><a href="#tablero" id="n-tablero">Tablero</a><a href="#solicitudes" id="n-solicitudes">Solicitudes y trámites</a><a href="#obras" id="n-obras">Obras</a><a href="#reportes" id="n-reportes">Reportes</a><a href="#nuevo" class="new">+ Nueva solicitud</a></nav>
 <main class="band">
 <div id="status" class="msg">Cargando expedientes…</div>
-<div class="filt" id="filt">
+<button type="button" class="sec ftg" id="f-tg" aria-expanded="false" aria-controls="filt"><span>Filtros</span><span aria-hidden="true">▾</span></button>
+<div class="filt cerr" id="filt">
 <label>Tipo<select id="f-tipo"></select></label><label>Distribuidora<select id="f-dist"></select></label><label>Departamento<select id="f-dpto"></select></label>
 <label>Desde<input type="date" id="f-d"></label><label>Hasta<input type="date" id="f-h"></label><button class="sec" id="f-x">Limpiar</button></div>
 <section id="v-tablero"><h1 class="ttl">Tablero de control</h1>
@@ -174,8 +185,13 @@ let view="tablero";
 function route(){const h=(location.hash||"#tablero").slice(1);if(h==="nuevo"){openFicha(null);return}
 view=["solicitudes","obras","reportes","buscar"].includes(h)?h:"tablero";
 for(const k of["tablero","solicitudes","obras","reportes","buscar"]){$("#v-"+k).hidden=k!==view;const n=$("#n-"+k);if(n)n.classList.toggle("on",k===view)}
-$("#filt").hidden=view==="buscar";render()}
+$("#filt").hidden=view==="buscar";$("#f-tg").hidden=view==="buscar";render()}
 addEventListener("hashchange",route);
+/* filtros plegables en el celular */
+function ftgTxt(){const f=F(),n=[f.t,f.d,f.p,f.a,f.b].filter(Boolean).length,ab=!$("#filt").classList.contains("cerr");$("#f-tg").firstChild.textContent=n?`Filtros (${n} activos)`:"Filtros";$("#f-tg").lastChild.textContent=ab?"▴":"▾";$("#f-tg").setAttribute("aria-expanded",ab)}
+$("#f-tg").onclick=()=>{$("#filt").classList.toggle("cerr");ftgTxt()};
+$("#filt").addEventListener("change",ftgTxt);$("#filt").addEventListener("click",ev=>{if(ev.target.closest("#f-x"))setTimeout(ftgTxt)});
+
 $("#gq").addEventListener("input",()=>{if($("#gq").value.trim()){if(location.hash!=="#buscar")location.hash="#buscar";else render()}});
 
 /* ---------- tablero ---------- */

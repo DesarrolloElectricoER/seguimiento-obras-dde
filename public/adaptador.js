@@ -64,6 +64,15 @@
 .dde-fila{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .dde-fila label{flex:1 1 160px;margin:6px 0}
 .dde-sep{border:0;border-top:1px solid var(--line,#dde2dc);margin:18px 0}
+.dde-card input[type=checkbox]{width:20px;height:20px;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--gr2,#3f8a2b)}
+@media(max-width:600px){
+.dde-user{width:100%;justify-content:flex-end;gap:14px;font-size:13px}.dde-user>span{display:none}
+.dde-ov{padding:10px}.dde-card{padding:18px 16px}.dde-fila label{flex-basis:100%}
+.dde-tabla thead{display:none}.dde-tabla,.dde-tabla tbody{display:block}
+.dde-tabla tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--line,#dde2dc)}
+.dde-tabla td{border:0;padding:0}.dde-tabla td:first-child,.dde-tabla td:nth-child(2),.dde-tabla td:last-child{grid-column:1/-1}
+.dde-tabla td[data-dde-l]::after{content:attr(data-dde-l);margin-left:2px}
+}
 `;
   document.head.appendChild(st);
 
@@ -235,8 +244,8 @@
       L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-dde-id="${p.id}">
         <td><input type="text" value="${esc(p.nombre)}" data-dde-f="nombre" style="width:100%;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
         <td>${esc(p.email || "")}</td>
-        <td><input type="checkbox" data-dde-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
-        <td><input type="checkbox" data-dde-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
+        <td data-dde-l="Habilitado"><input type="checkbox" data-dde-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
+        <td data-dde-l="Administrador"><input type="checkbox" data-dde-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
         <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-dde-k>Nueva contraseña</button> · <button class="dde-lnk" data-dde-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table>`;
       for (const tr of L.querySelectorAll("tr[data-dde-id]")) {
         const id = tr.dataset.ddeId;
