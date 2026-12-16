@@ -87,10 +87,10 @@
       <label>Email<input type="email" name="email" required autocomplete="username"></label>
       <label>Contraseña<input type="password" name="clave" required minlength="${primera ? 8 : 1}" autocomplete="${primera ? "new-password" : "current-password"}"></label>
       <button class="dde-btn" type="submit">${primera ? "Crear cuenta" : "Ingresar"}</button>
-      <div class="dde-msg" data-m></div>
+      <div class="dde-msg" data-dde-m></div>
       ${primera ? "" : `<p style="margin-top:14px;font-size:14px">¿No tenés cuenta o te olvidaste la contraseña? Pedíselo a quien administra la app.</p>`}
     </form>`);
-    const f = d.querySelector("form"), m = d.querySelector("[data-m]"), b = f.querySelector("button");
+    const f = d.querySelector("form"), m = d.querySelector("[data-dde-m]"), b = f.querySelector("button");
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       b.disabled = true; m.className = "dde-msg"; m.textContent = primera ? "Creando…" : "Ingresando…";
@@ -159,8 +159,8 @@
     mostrarApp();
     const d = capa(`<div class="dde-card">${logo}<h2>Cuenta sin habilitar</h2>
       <p>${error ? "No se pudo leer tu perfil: " + esc(error.message) : "Tu cuenta existe pero todavía no está habilitada. Pedile a quien administra la app que la active."}</p>
-      <button class="dde-btn dde-sec" data-s>Salir</button></div>`);
-    d.querySelector("[data-s]").onclick = salir;
+      <button class="dde-btn dde-sec" data-dde-s>Salir</button></div>`);
+    d.querySelector("[data-dde-s]").onclick = salir;
   }
 
   async function salir() {
@@ -174,11 +174,11 @@
     const top = document.querySelector("header.top") || document.body;
     const d = document.createElement("div");
     d.className = "dde-user";
-    d.innerHTML = `<span>${esc(perfil.nombre || perfil.email)}</span>${perfil.admin ? `<button data-a>Usuarios y datos</button>` : ""}<button data-c>Cambiar contraseña</button><button data-s>Salir</button>`;
+    d.innerHTML = `<span>${esc(perfil.nombre || perfil.email)}</span>${perfil.admin ? `<button data-dde-a>Usuarios y datos</button>` : ""}<button data-dde-c>Cambiar contraseña</button><button data-dde-s>Salir</button>`;
     top.appendChild(d);
-    d.querySelector("[data-s]").onclick = salir;
-    d.querySelector("[data-c]").onclick = cambiarClave;
-    const a = d.querySelector("[data-a]");
+    d.querySelector("[data-dde-s]").onclick = salir;
+    d.querySelector("[data-dde-c]").onclick = cambiarClave;
+    const a = d.querySelector("[data-dde-a]");
     if (a) a.onclick = panelAdmin;
   }
 
@@ -186,10 +186,10 @@
     const d = capa(`<form class="dde-card">${logo}<h2>Cambiar contraseña</h2>
       <label>Contraseña nueva<input type="password" name="c1" minlength="8" required autocomplete="new-password"></label>
       <label>Repetila<input type="password" name="c2" minlength="8" required autocomplete="new-password"></label>
-      <div class="dde-fila"><button class="dde-btn" type="submit">Guardar</button><button class="dde-btn dde-sec" type="button" data-x>Cancelar</button></div>
-      <div class="dde-msg" data-m></div></form>`, true);
-    const f = d.querySelector("form"), m = d.querySelector("[data-m]");
-    d.querySelector("[data-x]").onclick = () => d.remove();
+      <div class="dde-fila"><button class="dde-btn" type="submit">Guardar</button><button class="dde-btn dde-sec" type="button" data-dde-x>Cancelar</button></div>
+      <div class="dde-msg" data-dde-m></div></form>`, true);
+    const f = d.querySelector("form"), m = d.querySelector("[data-dde-m]");
+    d.querySelector("[data-dde-x]").onclick = () => d.remove();
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       if (f.c1.value !== f.c2.value) { m.textContent = "Las contraseñas no coinciden."; return; }
@@ -203,59 +203,59 @@
   // ---------- panel de administración ----------
   async function panelAdmin() {
     const d = capa(`<div class="dde-card dde-ancha">
-      <div class="dde-fila" style="justify-content:space-between;align-items:center"><h2>Usuarios y datos</h2><button class="dde-btn dde-sec" data-x>Cerrar</button></div>
-      <h3>Usuarios</h3><div data-l>Cargando…</div>
+      <div class="dde-fila" style="justify-content:space-between;align-items:center"><h2>Usuarios y datos</h2><button class="dde-btn dde-sec" data-dde-x>Cerrar</button></div>
+      <h3>Usuarios</h3><div data-dde-l>Cargando…</div>
       <h3>Dar de alta un usuario</h3>
       <p>Le das una contraseña inicial; después la puede cambiar desde “Cambiar contraseña”.</p>
-      <form class="dde-fila" data-n>
+      <form class="dde-fila" data-dde-n>
         <label>Nombre y apellido<input type="text" name="nombre" required></label>
         <label>Email<input type="email" name="email" required></label>
         <label>Contraseña inicial<input type="text" name="clave" minlength="8" required autocomplete="off"></label>
         <label style="flex:0 0 auto"><input type="checkbox" name="admin"> Administrador</label>
         <button class="dde-btn" type="submit">Crear</button>
       </form>
-      <div class="dde-msg" data-m></div>
-      <div data-inv hidden style="margin-top:10px;border:1px solid var(--line,#dde2dc);border-radius:8px;padding:12px;background:var(--zone,#f0f0e6)">
-        <textarea data-it readonly rows="8" style="width:100%;font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);resize:vertical"></textarea>
-        <div class="dde-fila" style="align-items:center"><button class="dde-btn" type="button" data-ic>Copiar invitación</button><span data-im class="mut"></span></div>
+      <div class="dde-msg" data-dde-m></div>
+      <div data-dde-inv hidden style="margin-top:10px;border:1px solid var(--line,#dde2dc);border-radius:8px;padding:12px;background:var(--zone,#f0f0e6)">
+        <textarea data-dde-it readonly rows="8" style="width:100%;font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);resize:vertical"></textarea>
+        <div class="dde-fila" style="align-items:center"><button class="dde-btn" type="button" data-dde-ic>Copiar invitación</button><span data-dde-im class="mut"></span></div>
       </div>
       <hr class="dde-sep">
       <h3>Cargar respaldo</h3>
       <p>Sube un archivo de respaldo (.json) descargado de la app. Los expedientes del archivo reemplazan a los que tengan el mismo número interno; los demás no se tocan.</p>
-      <label class="dde-btn dde-sec" style="display:inline-block">Elegir archivo<input type="file" accept=".json,application/json" hidden data-r></label>
-      <div class="dde-msg" data-rm></div>
+      <label class="dde-btn dde-sec" style="display:inline-block">Elegir archivo<input type="file" accept=".json,application/json" hidden data-dde-r></label>
+      <div class="dde-msg" data-dde-rm></div>
     </div>`, true);
-    const m = d.querySelector("[data-m]");
-    d.querySelector("[data-x]").onclick = () => d.remove();
+    const m = d.querySelector("[data-dde-m]");
+    d.querySelector("[data-dde-x]").onclick = () => d.remove();
 
     async function lista() {
       const { data, error } = await sb.from("perfiles").select("*").order("creado");
-      const L = d.querySelector("[data-l]");
+      const L = d.querySelector("[data-dde-l]");
       if (error) { L.textContent = "Error: " + error.message; return; }
-      L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-id="${p.id}">
-        <td><input type="text" value="${esc(p.nombre)}" data-f="nombre" style="width:100%;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
+      L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-dde-id="${p.id}">
+        <td><input type="text" value="${esc(p.nombre)}" data-dde-f="nombre" style="width:100%;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
         <td>${esc(p.email || "")}</td>
-        <td><input type="checkbox" data-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
-        <td><input type="checkbox" data-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
-        <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-k>Nueva contraseña</button> · <button class="dde-lnk" data-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table>`;
-      for (const tr of L.querySelectorAll("tr[data-id]")) {
-        const id = tr.dataset.id;
-        for (const inp of tr.querySelectorAll("[data-f]")) {
+        <td><input type="checkbox" data-dde-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
+        <td><input type="checkbox" data-dde-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
+        <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-dde-k>Nueva contraseña</button> · <button class="dde-lnk" data-dde-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table>`;
+      for (const tr of L.querySelectorAll("tr[data-dde-id]")) {
+        const id = tr.dataset.ddeId;
+        for (const inp of tr.querySelectorAll("[data-dde-f]")) {
           inp.onchange = async () => {
             const v = inp.type === "checkbox" ? inp.checked : inp.value.trim();
-            const { error } = await sb.from("perfiles").update({ [inp.dataset.f]: v }).eq("id", id);
+            const { error } = await sb.from("perfiles").update({ [inp.dataset.ddeF]: v }).eq("id", id);
             m.className = "dde-msg" + (error ? "" : " ok");
             m.textContent = error ? "No se pudo guardar: " + error.message : "Guardado.";
           };
         }
-        const k = tr.querySelector("[data-k]");
+        const k = tr.querySelector("[data-dde-k]");
         if (k) k.onclick = async () => {
           const clave = prompt("Contraseña nueva para este usuario (mínimo 8 caracteres):");
           if (!clave) return;
           const r = await llamar({ accion: "clave", id, clave });
-          if (r) { m.className = "dde-msg ok"; m.textContent = "Contraseña cambiada. Copiá el aviso y mandáselo."; invitacion(tr.querySelector('[data-f="nombre"]').value.trim(), tr.children[1].textContent.trim(), clave, true); }
+          if (r) { m.className = "dde-msg ok"; m.textContent = "Contraseña cambiada. Copiá el aviso y mandáselo."; invitacion(tr.querySelector('[data-dde-f="nombre"]').value.trim(), tr.children[1].textContent.trim(), clave, true); }
         };
-        const b = tr.querySelector("[data-b]");
+        const b = tr.querySelector("[data-dde-b]");
         if (b) b.onclick = async () => {
           if (!confirm("¿Borrar este usuario? No va a poder ingresar más. Los expedientes no se tocan.")) return;
           if (await llamar({ accion: "borrar", id })) { m.className = "dde-msg ok"; m.textContent = "Usuario borrado."; lista(); }
@@ -275,19 +275,19 @@
         ? `Hola${nombre ? " " + nombre : ""}, te cambié la contraseña de Seguimiento de obras DDE.`
         : `Hola${nombre ? " " + nombre : ""}, ya tenés acceso a Seguimiento de obras DDE.`) +
         `\n\nWeb: ${web}\nUsuario: ${email}\nContraseña: ${clave}\n\nDespués de entrar podés cambiar la contraseña desde "Cambiar contraseña", arriba a la derecha.`;
-      const box = d.querySelector("[data-inv]");
+      const box = d.querySelector("[data-dde-inv]");
       box.hidden = false;
-      d.querySelector("[data-it]").value = txt;
-      d.querySelector("[data-im]").textContent = "";
+      d.querySelector("[data-dde-it]").value = txt;
+      d.querySelector("[data-dde-im]").textContent = "";
       box.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
-    d.querySelector("[data-ic]").onclick = async () => {
-      const ta = d.querySelector("[data-it]"), im = d.querySelector("[data-im]");
+    d.querySelector("[data-dde-ic]").onclick = async () => {
+      const ta = d.querySelector("[data-dde-it]"), im = d.querySelector("[data-dde-im]");
       try { await navigator.clipboard.writeText(ta.value); }
       catch { ta.select(); document.execCommand("copy"); }
       im.textContent = "Copiada. Pegala en un mail o WhatsApp.";
     };
-    const fn = d.querySelector("[data-n]");
+    const fn = d.querySelector("[data-dde-n]");
     const sugerir = () => { const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint32Array(10)); fn.clave.value = Array.from(r, (x) => a[x % a.length]).join(""); };
     sugerir();
     fn.onsubmit = async (ev) => {
@@ -296,9 +296,9 @@
       const r = await llamar({ accion: "crear", nombre, email, clave, admin: fn.admin.checked });
       if (r) { m.className = "dde-msg ok"; m.textContent = "Usuario creado. Copiá la invitación y mandásela."; invitacion(nombre, email, clave); fn.reset(); sugerir(); lista(); }
     };
-    d.querySelector("[data-r]").onchange = async (ev) => {
+    d.querySelector("[data-dde-r]").onchange = async (ev) => {
       const f = ev.target.files[0]; ev.target.value = "";
-      const rm = d.querySelector("[data-rm]");
+      const rm = d.querySelector("[data-dde-rm]");
       if (!f) return;
       try {
         const j = JSON.parse(await f.text());
