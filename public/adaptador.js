@@ -20,7 +20,7 @@
   st.textContent = `
 #us,#imp{display:none!important}
 .dde-ov{position:fixed;inset:0;z-index:100;background:var(--bg,#fff);display:grid;place-items:center;padding:20px;overflow:auto}
-.dde-ov.dde-modal{background:rgba(0,0,0,.45)}
+.dde-ov.dde-modal{background:rgba(0,0,0,.45);place-items:start center}
 .dde-card{background:var(--bg,#fff);color:var(--ink,#2b3338);border:1px solid var(--line,#dde2dc);border-radius:10px;padding:26px 24px;width:min(420px,100%);box-shadow:0 10px 40px rgba(0,0,0,.15)}
 .dde-card.dde-ancha{width:min(860px,100%)}
 .dde-card h2{margin:0 0 6px;font-family:Faustina,Georgia,serif}
@@ -161,11 +161,15 @@
       <form class="dde-fila" data-n>
         <label>Nombre y apellido<input type="text" name="nombre" required></label>
         <label>Email<input type="email" name="email" required></label>
-        <label>Contraseña inicial<input type="text" name="clave" minlength="8" required></label>
+        <label>Contraseña inicial<input type="text" name="clave" minlength="8" required autocomplete="off"></label>
         <label style="flex:0 0 auto"><input type="checkbox" name="admin"> Administrador</label>
         <button class="dde-btn" type="submit">Crear</button>
       </form>
       <div class="dde-msg" data-m></div>
+      <div data-inv hidden style="margin-top:10px;border:1px solid var(--line,#dde2dc);border-radius:8px;padding:12px;background:var(--zone,#f0f0e6)">
+        <textarea data-it readonly rows="8" style="width:100%;font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);resize:vertical"></textarea>
+        <div class="dde-fila" style="align-items:center"><button class="dde-btn" type="button" data-ic>Copiar invitación</button><span data-im class="mut"></span></div>
+      </div>
       <hr class="dde-sep">
       <h3>Cargar respaldo</h3>
       <p>Sube un archivo de respaldo (.json) descargado de la app. Los expedientes del archivo reemplazan a los que tengan el mismo número interno; los demás no se tocan.</p>
@@ -200,7 +204,7 @@
           const clave = prompt("Contraseña nueva para este usuario (mínimo 8 caracteres):");
           if (!clave) return;
           const r = await llamar({ accion: "clave", id, clave });
-          m.className = "dde-msg" + (r ? " ok" : ""); if (r) m.textContent = "Contraseña cambiada. Pasásela al usuario.";
+          if (r) { m.className = "dde-msg ok"; m.textContent = "Contraseña cambiada. Copiá el aviso y mandáselo."; invitacion(tr.querySelector('[data-f="nombre"]').value.trim(), tr.children[1].textContent.trim(), clave, true); }
         };
         const b = tr.querySelector("[data-b]");
         if (b) b.onclick = async () => {
@@ -216,11 +220,32 @@
       if (err) { m.textContent = err; return null; }
       return data || {};
     }
+    function invitacion(nombre, email, clave, nueva) {
+      const web = location.origin + "/";
+      const txt = (nueva
+        ? `Hola${nombre ? " " + nombre : ""}, te cambié la contraseña de Seguimiento de obras DDE.`
+        : `Hola${nombre ? " " + nombre : ""}, ya tenés acceso a Seguimiento de obras DDE.`) +
+        `\n\nWeb: ${web}\nUsuario: ${email}\nContraseña: ${clave}\n\nDespués de entrar podés cambiar la contraseña desde "Cambiar contraseña", arriba a la derecha.`;
+      const box = d.querySelector("[data-inv]");
+      box.hidden = false;
+      d.querySelector("[data-it]").value = txt;
+      d.querySelector("[data-im]").textContent = "";
+      box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    d.querySelector("[data-ic]").onclick = async () => {
+      const ta = d.querySelector("[data-it]"), im = d.querySelector("[data-im]");
+      try { await navigator.clipboard.writeText(ta.value); }
+      catch { ta.select(); document.execCommand("copy"); }
+      im.textContent = "Copiada. Pegala en un mail o WhatsApp.";
+    };
     const fn = d.querySelector("[data-n]");
+    const sugerir = () => { const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint32Array(10)); fn.clave.value = Array.from(r, (x) => a[x % a.length]).join(""); };
+    sugerir();
     fn.onsubmit = async (ev) => {
       ev.preventDefault();
-      const r = await llamar({ accion: "crear", nombre: fn.nombre.value.trim(), email: fn.email.value.trim(), clave: fn.clave.value, admin: fn.admin.checked });
-      if (r) { m.className = "dde-msg ok"; m.textContent = "Usuario creado. Pasale su email y la contraseña inicial."; fn.reset(); lista(); }
+      const nombre = fn.nombre.value.trim(), email = fn.email.value.trim().toLowerCase(), clave = fn.clave.value;
+      const r = await llamar({ accion: "crear", nombre, email, clave, admin: fn.admin.checked });
+      if (r) { m.className = "dde-msg ok"; m.textContent = "Usuario creado. Copiá la invitación y mandásela."; invitacion(nombre, email, clave); fn.reset(); sugerir(); lista(); }
     };
     d.querySelector("[data-r]").onchange = async (ev) => {
       const f = ev.target.files[0]; ev.target.value = "";
