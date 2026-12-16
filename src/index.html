@@ -292,11 +292,20 @@ const NEWF=[["n","N° de expediente","text"],["tipo","Tipo","tipo"],["tit","Soli
 const MORE=[["desc","Descripción de la obra","textarea"],["pot","Potencia del transformador (kVA; 0 si no lleva)","number"],["ant","¿Tiene anticipo?","ant"],["antPct","Anticipo (% del monto base)","number"],["antExp","N° exp. de pago del anticipo","text"],["antEnv","Envío a ADM de la sol. de pago del anticipo","date"],["antPago","Fecha de pago del anticipo","date"],["fListo","Listo para firma CyC","date"],["conv","Firma del convenio","date"],["monto","Monto base ($)","number"],["plazo","Plazo de obra (días)","number"],["decreto","Decreto","text"],["fNotif","Notificación del decreto","date"],["insp","Inspector","text"],["iniObra","Inicio del plazo de obra","date"],["finReal","Fin real de obra","date"],["montoR","Monto redeterminado ($)","number"],["expPago","N° exp. de pago","text"],["fPago","Fecha de pago","date"]];
 const XF={contratos:[["desc","Descripción de la obra","textarea"],["pot","Potencia del transformador (kVA; 0 si no lleva)","number"],["monto","Monto base ($)","number"],["ant","¿Tiene anticipo?","ant"],["antPct","Anticipo (% del monto base)","number"]],ant_adm:[["antExp","N° exp. de pago del anticipo","text"],["antEnv","Envío a ADM de la sol. de pago","date"]],firma_us:[],inspector:[["monto","Monto base ($): confirmar o corregir","number"],["plazo","Plazo de obra (días)","number"]],decreto:[["decreto","N° de decreto","text"],["fNotif","Notificación del decreto a la distribuidora","date"]],ejecucion:[["insp","Inspector","text"],["antPago","Fecha de pago del anticipo","date"]],certif:[],pago_ini:[["expPago","N° de expediente de pago","text"],["montoR","Monto redeterminado: valor final de la obra ($)","number"]],pagado:[["fPago","Fecha de pago","date"]]};
 function field([k,l,t],e,pre="data-k"){const v=e[k]??(k==="antPct"&&pre==="data-x"?antDef(e):"");
+if(GEO&&k==="dpto")return`<label>${l}<select ${pre}="dpto">${optDep(v)}</select></label>`;
+if(GEO&&k==="distr")return`<label>${l}<select ${pre}="distr">${optDist(e.dpto,v)}</select></label>`;
 if(t==="tipo")return`<label>${l}<select ${pre}="tipo">${TIPOS.map(([a,b])=>`<option value="${a}"${v===a?" selected":""}>${b}</option>`).join("")}</select></label>`;
 if(t==="ant")return`<label>${l}<select ${pre}="ant"><option value="">No</option><option value="1"${e.ant?" selected":""}>Sí</option></select></label>`;
 if(t==="textarea")return`<label style="grid-column:1/-1">${l}<textarea ${pre}="${k}" rows="3">${esc(v)}</textarea></label>`;
 if(t==="coord")return`<label>${l}<input ${pre}="coord" type="text" value="${esc(v)}" placeholder="-31.7413, -60.5115 o link de Google Maps" inputmode="decimal"></label>`;
 return`<label>${l}<input ${pre}="${k}" type="${t}" value="${esc(v)}"${k==="n"&&e.id?" readonly":""}></label>`}
+/* departamentos y distritos como listas (de geo.json) */
+const nomDep=k=>GEO?.deps[k]?.name||k;
+function optDep(v){const m=v?mDep(v):null,L=Object.values(GEO.deps).sort((a,b)=>a.name.localeCompare(b.name,"es"));return`<option value="">— Elegir —</option>${v&&!m?`<option value="${esc(v)}" selected>${esc(v)} (revisar)</option>`:""}${L.map(d=>`<option value="${esc(d.k)}"${d.k===m?" selected":""}>${esc(d.name)}</option>`).join("")}`}
+function optDist(dep,v){const dk=dep?mDep(dep):null;if(!dk)return`<option value="">${dep?"Departamento sin identificar":"Elegí primero el departamento"}</option>${v?`<option value="${esc(v)}" selected>${esc(v)}</option>`:""}`;const m=v?mDist(dk,v):null,L=[...GEO.deps[dk].ds].sort((a,b)=>a.n.localeCompare(b.n,"es",{numeric:true}));return`<option value="">— Elegir —</option>${v&&!m?`<option value="${esc(v)}" selected>${esc(v)} (revisar)</option>`:""}${L.map(d=>`<option value="${esc(d.n)}"${m&&d===m?" selected":""}>${esc(d.n)}</option>`).join("")}`}
+document.addEventListener("change",ev=>{const t=ev.target;if(!t.closest||!t.closest("#panel")||!GEO)return;const pre=t.hasAttribute("data-k")?"data-k":t.hasAttribute("data-x")?"data-x":null;if(!pre)return;const k=t.getAttribute(pre),box=t.closest(".fg")||t.closest("#panel"),q=n=>box.querySelector(`[${pre}="${n}"]`);
+if(k==="dpto"){const ds=q("distr");if(ds&&ds.tagName==="SELECT")ds.innerHTML=optDist(t.value,"")}
+if(k==="coord"){const c=parseC(t.value),d=c&&distAt(c),dp=q("dpto"),ds=q("distr");if(d&&dp&&dp.tagName==="SELECT"&&!dp.value){dp.innerHTML=optDep(d.dep);if(ds&&ds.tagName==="SELECT"&&!ds.value)ds.innerHTML=optDist(d.dep,d.n)}}});
 function readF(sel,attr){const o={};for(const el of $("#panel").querySelectorAll(sel)){const k=el.getAttribute(attr);let v=el.value.trim();if(k==="ant")v=!!v;else if(["monto","montoR","plazo","antPct","pot"].includes(k))v=v===""?null:Number(v);o[k]=v}
 if(o.coord){const c=parseC(o.coord);if(c){o.coord=c[0].toFixed(6)+", "+c[1].toFixed(6);const d=GEO&&distAt(c);if(d){if("dpto"in o&&!o.dpto)o.dpto=d.dep;if("distr"in o&&!o.distr)o.distr=d.n}}}return o}
 function nextEt(e){if(e.et==="correc"){const h=(e.hist||[]).filter(x=>x.et==="correc").pop();if(h&&h.prev&&h.prev!=="correc")return h.prev}let i=ET.findIndex(x=>x[0]===e.et);if(i<0)return"ingreso";for(i++;i<ET.length;i++){const k=ET[i];if(k[2]==="ant"&&!e.ant)continue;if(k[0]==="decreto"&&e.tipo!=="sub")continue;if(k[0]==="firma_us"&&e.tipo==="sub")continue;if(k[0]==="correc")continue;return k[0]}return null}
@@ -487,6 +496,7 @@ for(const k of["monto","montoR"]){const v=e[k];if(v==null||v==="")continue;if(ty
 if(e.plazo!=null&&e.plazo!==""){const v=e.plazo;if(typeof v!=="number"||!Number.isInteger(v)||v<=0)add("plazo","debe ser un número entero de días");else if(v>1500)add("plazo","más de 1500 días")}
 if(e.antPct!=null&&e.antPct!==""){const v=e.antPct;if(typeof v!=="number"||v<=0||v>100)add("antPct","debe estar entre 1 y 100")}
 if(e.ant===false&&(e.antExp||e.antEnv||e.antPago))add("ant","dice No pero tiene datos del anticipo");
+if(GEO&&e.dpto){const dk=mDep(e.dpto);if(!dk)add("dpto","no es un departamento de Entre Ríos");else if(e.distr&&!mDist(dk,e.distr))add("distr","no es un distrito de "+nomDep(dk))}
 if(e.coord){const c=parseC(e.coord);if(!c)add("coord","no se entienden las coordenadas");else if(c[0]<-34.2||c[0]>-30||c[1]<-61||c[1]>-57.5)add("coord","fuera de Entre Ríos")}
 return E}
 
@@ -537,6 +547,8 @@ for(const h of hojas){const head=(h.rows[0]||[]).map(x=>String(x??"").trim());co
 const map=head.map(t=>cols.find(c=>c.h===t)),iN=head.indexOf("N° Exp. (no modificar)");if(iN<0)continue;
 for(let r=1;r<h.rows.length;r++){const R=h.rows[r];if(!R)continue;const n=String(R[iN]??"").trim();if(!n)continue;const e=porN.get(n);if(!e){res.noEnc.push(`${n} (fila ${r+1} de “${h.name}”)`);continue}
 const ch=[];map.forEach((c,i)=>{if(!c||c.ro||!c.k)return;const x=convertir(c,R[i]);if(x.vacio)return;if(x.err){ch.push({k:c.k,antes:e[c.k],raw:R[i],err:x.err});return}if(!igual(x.v,e[c.k]))ch.push({k:c.k,antes:e[c.k],v:x.v})});
+for(const c of ch){if(c.err||!GEO)continue;if(c.k==="dpto"){const m=mDep(c.v);if(m)c.v=m}if(c.k==="distr"){const dk=mDep((ch.find(x=>x.k==="dpto"&&!x.err)||{}).v||e.dpto),m=dk&&mDist(dk,c.v);if(m)c.v=m.n}}
+for(let i=ch.length-1;i>=0;i--)if(!ch[i].err&&igual(ch[i].v,e[ch[i].k]))ch.splice(i,1);
 if(ch.length){const nuevo={...e};for(const c of ch)if(!c.err)nuevo[c.k]=c.v;const E=errores(nuevo);for(const c of ch)if(!c.err&&E[c.k])c.err=E[c.k].join(", ");res.cambios.push({e,ch,nuevo})}}}
 return res}
 const verV=(k,v)=>v==null||v===""?"(vacío)":FECHAS.includes(k)?fmt(v)||String(v):typeof v==="boolean"?(v?"Sí":"No"):typeof v==="number"&&k!=="plazo"&&k!=="antPct"?v.toLocaleString("es-AR"):String(v);
