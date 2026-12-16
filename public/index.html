@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seguimiento de obras DDE</title>
+<meta name="claude:search" content="Aplicación para seguir expedientes de obras eléctricas (programa PEPAR de usuarios individuales y subsidios): solicitudes y trámites por un lado y obras por otro, cada uno pasando por etapas con fecha. Tiene un tablero de control con contadores por estado y filtros, y una pestaña de reportes con gráficos de barras por distribuidora, departamento y demoras promedio. Parecido a un tablero de seguimiento de trámites o un sistema de expedientes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Faustina:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de oficina del Gobierno de Entre Ríos, sobria y clara.
+   IDEA: el tablero de control de la planilla PEPAR, hecho app: rótulos de color y números grandes.
+   PICTURE: los mosaicos de estado (Solicitudes / Obras) arriba; gráficos de barras debajo.
+   COLOUR and TYPE: verde institucional #64B44B, pizarra #4B5A64, petróleo #00687F; Faustina para títulos, Archivo para texto.
+   LAYOUT: barra verde con navegación en mayúsculas, filtros en una fila, bloques en grilla. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11171b);--ink:light-dark(#2b3338,#e6ece9);--mut:light-dark(#66737b,#9fb0b8);--zone:light-dark(#f0f0e6,#1b2429);--line:light-dark(#dde2dc,#2c3a41);--gr:#64b44b;--gr2:light-dark(#3f8a2b,#8fd476);--sl:#4b5a64;--pe:light-dark(#00687f,#5ab9cd);--red:light-dark(#c62828,#ff7b72);--amb:light-dark(#9a5b00,#f2b84b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Faustina,Georgia,serif;font-weight:600;line-height:1.1}
+.top{background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px);display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}.logo b{background:var(--gr);color:#fff;font:700 20px Archivo;padding:4px 7px;letter-spacing:-1px}.logo span{font:600 13px/1.15 Archivo;text-transform:uppercase;color:var(--sl)}
+:root[data-theme=dark] .logo span{color:var(--ink)}
+.gs{margin-left:auto;flex:0 1 380px}
+nav{background:var(--gr);display:flex;flex-wrap:wrap;padding:0 max(4vw,16px)}
+nav a{color:#fff;text-decoration:none;text-transform:uppercase;font:500 14px Archivo;padding:12px 14px;min-height:44px;display:flex;align-items:center}
+nav a.on{background:rgba(0,0,0,.18)}nav a.new{margin-left:auto;background:var(--sl)}
+:focus-visible{outline:3px solid #f2b84b;outline-offset:2px}
+.band{padding:18px max(4vw,16px) 40px;max-width:1320px;margin:0 auto}
+.filt{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--zone);padding:10px 12px;margin-bottom:18px}
+.filt label{flex:1 1 150px}
+input,select,textarea{font:16px Archivo,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+label{font-size:13px;color:var(--mut);display:block}label input,label select,label textarea{margin-top:3px;color:var(--ink)}
+.ttl{font-size:clamp(28px,4vw,38px);color:var(--gr2);margin:6px 0 14px}
+.sec{font:600 22px Faustina,serif;color:var(--gr2);text-transform:uppercase;letter-spacing:.5px;margin:0 0 10px}
+.blocks{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0;border-top:6px solid #d9ead3}
+.blocks>div{padding:14px 16px 6px}.blocks>div+div{border-left:10px solid #d9ead3}
+@media(max-width:820px){.blocks{grid-template-columns:minmax(0,1fr)}.blocks>div+div{border-left:0;border-top:10px solid #d9ead3}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{border:1px solid var(--line);background:var(--bg);padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+.tile span{display:block;padding:6px 10px;font-size:14px;color:#1b1b1b}.tile b{display:block;padding:8px 10px 10px;font:700 30px/1 Archivo}
+.tile:hover{border-color:var(--sl)}.tile.alert b{color:var(--red)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:22px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{border-top:3px solid var(--gr);padding-top:8px}.card h3{font-size:20px;margin:0 0 4px}.card p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.bars{display:grid;gap:5px}.br{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px}
+.br .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.br .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.br .t{display:flex;height:16px;background:var(--zone)}.br .t i{display:block;height:100%}
+.k1{background:var(--gr)}
+tr.row[class*=" s-"] td{background:var(--rb)}tr.row[class*=" s-"] td:first-child{box-shadow:inset 5px 0 0 var(--rs)}tr.row[class*=" s-"]:hover td{filter:brightness(.95)}
+.s-dde{--rb:light-dark(#e8f0fe,#1c2a3d);--rs:#6d9eeb}.s-leg{--rb:light-dark(#fff8c5,#3a3519);--rs:#e0c200}.s-con{--rb:light-dark(#ffe8d1,#3d2a17);--rs:#ff9900}.s-anu{--rb:light-dark(#f6e0dc,#3b2321);--rs:#cc4125}.s-anu td{color:var(--mut)}.s-fir{--rb:light-dark(#e3f1db,#1e3320);--rs:#64b44b}
+.s-ant{--rb:light-dark(#f6e6ef,#3a2531);--rs:#c27ba0}.s-eje{--rb:light-dark(#e6f4e0,#1e3320);--rs:#64b44b}.s-cer{--rb:light-dark(#e3ecfb,#1c2a3d);--rs:#6d9eeb}.s-pag{--rb:light-dark(#fff3cc,#3a3519);--rs:#e6b800}.s-fin{--rb:light-dark(#d8efe4,#173229);--rs:#2e7d5b}
+.rlg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:0 0 10px}.rlg span{display:inline-flex;align-items:center;gap:6px}.rlg i{display:inline-block;width:14px;height:14px;background:var(--rb);box-shadow:inset 4px 0 0 var(--rs);border:1px solid var(--line)}
+.cols{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:18px;border-bottom:1px solid var(--line);overflow-x:auto}.cols div{flex:1 0 34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}.cols b{font:600 13px Archivo}.cols .pc{font-size:11px;color:var(--mut);margin-bottom:3px;white-space:nowrap;opacity:0;transition:opacity .12s}.cols>div:hover .pc,.cols>div:focus .pc,.cols:hover>div:hover .pc{opacity:1}@media(hover:none){.cols .pc{opacity:1}}.cols>div:hover i{filter:brightness(1.15)}.cols i{display:block;width:70%;background:var(--pe);min-height:2px}.colx{display:flex;gap:6px;overflow-x:auto}.colx span{flex:1 0 34px;font-size:11px;color:var(--mut);text-align:center;writing-mode:vertical-rl;transform:rotate(180deg);height:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px auto 0;max-width:34px}
+.donut{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:16px;align-items:center}@media(max-width:600px){.donut{grid-template-columns:minmax(0,1fr)}}.donut svg{width:100%;max-width:190px;height:auto}.donut ul{list-style:none;margin:0;padding:0;font-size:13px}.donut li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line)}.donut li i{width:12px;height:12px;border-radius:2px}.donut li small{color:var(--mut)}
+.rng{position:relative;height:34px;margin:6px 0 2px}.rng .ax{position:absolute;left:0;right:0;top:15px;height:4px;background:var(--line);border-radius:2px}.rng .sp{position:absolute;top:11px;height:12px;border-radius:6px;opacity:.35}.rng .av{position:absolute;top:5px;width:4px;height:24px;border-radius:2px;transform:translateX(-50%)}.rngl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.dem{display:grid;gap:14px}.dem h4{margin:0 0 4px;font:600 15px Archivo}.dem .stats{margin-bottom:2px}.dem .stats b{font-size:22px}
+.lc svg{width:100%;height:auto;display:block}.k2{background:var(--pe)}.lg{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-bottom:8px}.lg i{display:inline-block;width:10px;height:10px;margin-right:5px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px}.stats div{font-size:13px;color:var(--mut)}.stats b{display:block;font:700 24px Archivo;color:var(--ink)}
+.tl{position:relative;height:8px;background:var(--line);border-radius:4px;min-width:130px;margin:7px 0 4px}.tl>span{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#b7e1cd}.tl>i{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--bg);background:var(--gr)}.tl>i.amb{background:#e69138}.tl>i.red{background:#c62828}.tl>i.done{background:var(--sl)}
+.scroll{overflow-x:auto}.wide{min-width:1250px}@media(max-width:600px){.wide{min-width:0}}
+.mapw{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}@media(max-width:820px){.mapw{grid-template-columns:minmax(0,1fr)}}
+.map{position:relative}.map svg{width:100%;height:auto;display:block;max-height:640px}.map path{cursor:pointer;transition:opacity .15s}.map .dep:hover path.f{opacity:.8}.map .tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:8px 10px;font-size:13px;min-width:180px;z-index:3;display:none}
+.map .tip b{display:block;font-size:15px}.maptools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.maptools select{width:auto}.mlg{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mut)}.mlg i{width:18px;height:10px;display:inline-block}
+.mside h4{margin:12px 0 4px;font:600 15px Archivo}.mside ul{list-style:none;padding:0;margin:0}.mside li{padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px;display:flex;justify-content:space-between;gap:8px}.mside li:hover{background:var(--zone)}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:8px}.fotos figure{margin:0}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}.fotos figcaption{font-size:12px;color:var(--mut)}
+.coms{list-style:none;padding:0;margin:0 0 10px}.coms li{padding:6px 0;border-bottom:1px solid var(--line)}.coms small{color:var(--mut)}
+.empty{padding:22px;text-align:center;color:var(--mut);background:var(--zone)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tools select{flex:1 1 220px;width:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:#fff;background:var(--sl);font-weight:500;padding:8px 6px}th.srt{cursor:pointer;user-select:none;white-space:nowrap}th.srt:hover,th.srt.on{background:var(--pet,#00687F)}th.srt .ar{margin-inline-start:4px;font-size:.75em;opacity:.55}th.srt.on .ar{opacity:1}th.num{text-align:right}.lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+tr.row{cursor:pointer}tr.row:hover{background:var(--zone)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font:500 14px Archivo;min-height:40px;cursor:pointer}.chip.on{background:var(--sl);color:#fff;border-color:var(--sl)}.tag.ui{background:#d9ead3;color:#1b1b1b}.tag.sub{background:#c9daf8;color:#1b1b1b}
+.tag{display:inline-block;font-size:12px;padding:2px 7px;background:var(--zone);white-space:nowrap}
+.red{color:var(--red);font-weight:600}.amb{color:var(--amb);font-weight:600}.mut{color:var(--mut)}
+button.pri,button.sec{font:600 15px Archivo,sans-serif;padding:10px 16px;border-radius:4px;min-height:44px;cursor:pointer;border:2px solid var(--sl)}
+button.pri{background:var(--sl);color:#fff}button.sec{background:var(--bg);color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+.ov{position:fixed;inset:0;background:rgba(10,20,25,.45);display:none;z-index:9}.ov.open{display:block}
+.panel{position:absolute;right:0;top:0;bottom:0;width:min(780px,100%);background:var(--bg);overflow-y:auto;padding:18px max(3vw,16px) 60px;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+.panel h2{font-size:clamp(22px,3vw,30px);margin:4px 0 6px;color:var(--gr2)}
+.close{float:right;background:none;border:0;font-size:28px;color:var(--ink);cursor:pointer;min-width:44px;min-height:44px}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;margin:12px 0}
+.route{display:flex;gap:3px;margin:12px 0 4px;flex-wrap:wrap}.route span{flex:1 1 14px;height:9px;background:var(--line)}.route span.d{background:var(--gr)}.route span.c{background:var(--amb)}
+.box{background:var(--zone);padding:14px;margin:14px 0}.box h3{margin:0 0 10px;font-size:18px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 16px;margin:8px 0}dl div{border-bottom:1px solid var(--line);padding-bottom:4px}dt{font-size:12px;color:var(--mut)}dd{margin:0}
+.hist{list-style:none;padding:0;margin:0;border-left:2px solid var(--gr)}.hist li{padding:0 0 12px 14px;position:relative}.hist li::before{content:"";position:absolute;left:-6px;top:6px;width:10px;height:10px;background:var(--gr);border-radius:50%}.hist small{color:var(--mut)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row2>*{flex:1 1 170px}
+.msg{padding:10px 14px;background:var(--zone);border-left:4px solid var(--amb);margin-bottom:14px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+details.mig{margin:12px 0;background:var(--zone);padding:10px 14px}details.mig summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.br{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.2em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="logo"><b>ER</b><span>Secretaría de Energía<br>Desarrollo Eléctrico</span></div>
+<input class="gs" id="gq" type="search" placeholder="Buscar expediente: número, nombre, distribuidora, departamento"></header>
+<nav><a href="#tablero" id="n-tablero">Tablero</a><a href="#solicitudes" id="n-solicitudes">Solicitudes y trámites</a><a href="#obras" id="n-obras">Obras</a><a href="#reportes" id="n-reportes">Reportes</a><a href="#nuevo" class="new">+ Nueva solicitud</a></nav>
+<main class="band">
+<div id="status" class="msg">Cargando expedientes…</div>
+<div class="filt" id="filt">
+<label>Tipo<select id="f-tipo"></select></label><label>Distribuidora<select id="f-dist"></select></label><label>Departamento<select id="f-dpto"></select></label>
+<label>Desde<input type="date" id="f-d"></label><label>Hasta<input type="date" id="f-h"></label><button class="sec" id="f-x">Limpiar</button></div>
+<section id="v-tablero"><h1 class="ttl">Tablero de control</h1>
+<div class="blocks"><div><h2 class="sec">Solicitudes y trámites</h2><div class="tiles" id="t-sol"></div></div><div><h2 class="sec">Obras</h2><div class="tiles" id="t-obr"></div></div></div>
+<p class="note">Las fechas filtran por inicio del expediente (o inicio del plazo de obra si no hay). Tocá un recuadro para ver los expedientes.</p>
+<div class="card" style="margin-top:22px"><h3>Mapa de la provincia</h3><p>Pasá el mouse por un departamento para ver el resumen; tocalo para ver sus distritos y obras.</p><div id="m-tab"></div></div>
+<div class="grid2"><div class="card"><h3>Por distribuidora</h3><p>Expedientes activos (solicitudes y obras) de cada distribuidora.</p><div id="c-dist"></div></div>
+<div class="card"><h3>Por departamento</h3><p>Expedientes activos. Muchas solicitudes no tienen departamento cargado.</p><div class="lg"><span><i class="k1"></i>Solicitudes y trámites</span><span><i class="k2"></i>Obras</span></div><div id="c-dpto"></div></div></div></section>
+<section id="v-solicitudes" hidden><div class="chips" data-c></div><div class="tools"><select id="fs"></select></div><div id="l-sol"></div></section>
+<section id="v-obras" hidden><div class="chips" data-c></div><div class="tools"><select id="fo"></select><select id="fi"></select></div><div id="l-obr"></div></section>
+<section id="v-buscar" hidden><h2 class="sec">Resultados de búsqueda</h2><div id="l-bus"></div></section>
+<section id="v-reportes" hidden><h1 class="ttl">Reportes</h1><div class="card"><h3>Mapa de obras e inversión</h3><p>Elegí qué medir. Tocá un departamento para ver el detalle por distrito.</p><div id="m-rep"></div></div>
+<div class="grid2">
+<div class="card"><h3>Demora de trámites</h3><p>Días que tardan los expedientes del año elegido: promedio, mínimo y máximo.</p><div id="r-dem"></div></div>
+<div class="card"><h3>Obras realizadas por departamento</h3><p>Obras terminadas (en certificación, pago o pagadas), por fecha de fin.</p><div id="r-obr"></div></div>
+<div class="card"><h3>Pedidos por potencia del transformador</h3><p>Expedientes (sin anulados) según la potencia de la SET pedida, por fecha de inicio.</p><div id="r-pot"></div></div>
+<div class="card"><h3>Inversión por departamento</h3><p>Monto base de las obras iniciadas en el período.</p><div id="r-inv"></div></div>
+</div>
+<div class="box" id="pl" hidden><h3>Planilla para completar datos faltantes</h3><p>Descarga un Excel con todas las obras y solicitudes en trámite. Las celdas en amarillo son datos que faltan para la etapa en la que está cada expediente. Completalo y subilo en el chat para cargarlo.</p><button class="pri" id="pl-b">Descargar Excel</button> <button class="sec" id="bk-b" title="Todos los expedientes en un archivo .json, para la versión de prueba o como copia de seguridad">Descargar respaldo de datos (JSON)</button> <span id="pl-m" class="mut"></span></div>
+<div class="box" id="us" hidden><h3>Completar con datos de las carpetas de usuarios individuales</h3><p>Usa lo extraído de C:\US INDIVIDUALES (KMZ, memorias y convenios). Solo llena datos vacíos: coordenadas, descripción de la obra y monto (montos solo de documentos 2023 en adelante). No pisa nada cargado.</p><button class="pri" id="us-b">Completar datos</button> <span id="us-m" class="mut"></span><div id="us-r"></div></div>
+<div class="box" id="imp" hidden><h3>Importar desde la planilla “Seguimiento PEPAR”</h3>
+<p>Lee las hojas Usuarios individuales, Obras y Subsidios de tu Google Drive y carga cada expediente con sus fechas. Los expedientes que ya tengan pases cargados en la app no se tocan. La planilla no se modifica.</p>
+<button class="pri" id="imp-b">Importar ahora</button> <span id="imp-m" class="mut"></span></div>
+</section>
+</main>
+<div class="ov" id="ov"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="adaptador.js"></script>
+<script>
+{
+const LIM=30,SHEET="1fzcYBXGM5YG1DpyAIp8Ki4pVeaw2ubl1FgMqW_Wq1-w";
+const FASES={sol:"Solicitud",con:"Convenio",ant:"Anticipo",obr:"Obra",pag:"Pago y cierre",baja:"Baja"};
+const ET=[["ingreso","Expediente iniciado","sol"],["doc","Control de documentación","sol"],["legal_doc","Legales: documentación","sol"],["tecnica","Control técnico y presupuestario","sol"],["costos","Área de Costos","sol"],
+["contratos","Redacción de contrato y convenio","con"],["correc","DDE: correcciones","con"],["legal_cont","Legales: contratos","con"],["contable","Reserva contable","con"],["definitivos","Contrato y convenio definitivos","con"],["firma_us","Firma CyC del usuario (sellado ATER)","con"],["firma_se","Firma Secretaría de Energía","con"],["firma_dist","Firma distribuidora","con"],["inspector","Convenio firmado","con"],["decreto","Decreto (subsidios)","con"],
+["ant_pagos","Anticipo: Área de Pagos","ant"],["ant_adm","Anticipo: Dir. de Administración","ant"],["ant_tgp","Anticipo: Tesorería General","ant"],
+["ejecucion","En ejecución","obr"],["certif","Finalizada, a certificar","obr"],["pago_ini","Pago final: Área de Pagos","pag"],["pago_adm","Pago final: Dir. de Administración","pag"],["pago_tgp","Pago final: Tesorería General","pag"],["pagado","Pagada","pag"],["archivo","Archivada","pag"]];
+const BAJA=["baja","Baja","baja"],ALL=[...ET,BAJA],EN=Object.fromEntries(ALL.map(e=>[e[0],e]));
+const TIPOS=[["ui","PEPAR (usuarios individuales)"],["sub","Subsidios"]],TN=Object.fromEntries(TIPOS);
+const isObra=e=>["ant","obr","pag"].includes((EN[e.et]||ET[1])[2]);
+const TS=[["Revisión de documentación",["ingreso","doc","legal_doc"],"#efefef"],["Técnico y presupuestario",["tecnica","costos"],"#d9ead3"],["En Legales",["legal_cont"],"#ffff00"],["En Contable",["contable"],"#ff9900"],["DDE - Correcciones",["correc"],"#a4c2f4"],["Contratos y firma CyC",["contratos","definitivos","firma_us","firma_se","firma_dist"],"#c9daf8"],["Convenio firmado, sin obra",["inspector","decreto"],"#d9ead3"],["Convenios firmados (total)",["*firm"],"#b6d7a8"],["Anulados",["baja"],"#e6b8af"]];
+const TO=[["Para pago anticipo",["ant_pagos","ant_adm","ant_tgp"],"#d5a6bd"],["En ejecución",["ejecucion"],"#d9ead3"],["Plazo vencido",["*venc"],"#f4cccc"],["Finalizadas a certificar",["certif"],"#c9daf8"],["En pago",["pago_ini","pago_adm","pago_tgp"],"#ffe599"],["Pagadas",["pagado","archivo"],"#b7e1cd"]];
+let db=null,user=null,mcp=null,assets=null,downloads=null,me=null,exps=[],fs="",fo="",openId=null,dirty=false,names={};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),today=()=>iso(new Date());
+const pd=s=>{if(!s||!/^\d{4}-\d\d-\d\d$/.test(s))return null;const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const fmt=s=>{const d=pd(s);return d?pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear():""};
+const days=(a,b)=>{const x=pd(a),y=b?pd(b):pd(today());return x&&y?Math.round((y-x)/864e5):null};
+const add=(s,n)=>{const d=pd(s);if(!d||!n)return"";d.setDate(d.getDate()+Number(n));return iso(d)};
+const money=n=>n?"$ "+Math.round(n).toLocaleString("es-AR"):"";
+const finEst=e=>add(e.iniObra,e.plazo),enEt=e=>days(e.desde);
+const late=e=>!["archivo","pagado","baja","ejecucion","sinpres"].includes(e.et)&&enEt(e)>LIM;
+const venc=e=>e.et==="ejecucion"&&!!finEst(e)&&days(finEst(e))>0;
+const U=s=>String(s||"").trim().toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const label=k=>(EN[k]||[])[1]||k;
+
+/* ---------- filtros ---------- */
+function F(){return{t:$("#f-tipo").value,d:$("#f-dist").value,p:$("#f-dpto").value,a:$("#f-d").value,b:$("#f-h").value}}
+const inP=(s,f)=>!(f.a||f.b)||(!!s&&(!f.a||s>=f.a)&&(!f.b||s<=f.b));
+function base(f=F()){return exps.filter(e=>(!f.t||e.tipo===f.t)&&(!f.d||U(e.dist)===f.d)&&(!f.p||U(e.dpto)===f.p))}
+function opts(){const keep=[$("#f-dist").value,$("#f-dpto").value];
+const ds=[...new Set(exps.map(e=>U(e.dist)).filter(Boolean))].sort(),ps=[...new Set(exps.map(e=>U(e.dpto)).filter(Boolean))].sort();
+$("#f-tipo").innerHTML=`<option value="">Todos</option>`+TIPOS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
+$("#f-dist").innerHTML=`<option value="">Todas</option>`+ds.map(x=>`<option>${esc(x)}</option>`).join("");$("#f-dist").value=keep[0];
+$("#f-dpto").innerHTML=`<option value="">Todos</option>`+ps.map(x=>`<option>${esc(x)}</option>`).join("");$("#f-dpto").value=keep[1]}
+for(const id of["#f-tipo","#f-dist","#f-dpto","#f-d","#f-h"])$(id).addEventListener("change",render);
+$("#f-x").onclick=()=>{for(const id of["#f-tipo","#f-dist","#f-dpto","#f-d","#f-h"])$(id).value="";render()};
+
+/* ---------- rutas ---------- */
+let view="tablero";
+function route(){const h=(location.hash||"#tablero").slice(1);if(h==="nuevo"){openFicha(null);return}
+view=["solicitudes","obras","reportes","buscar"].includes(h)?h:"tablero";
+for(const k of["tablero","solicitudes","obras","reportes","buscar"]){$("#v-"+k).hidden=k!==view;const n=$("#n-"+k);if(n)n.classList.toggle("on",k===view)}
+$("#filt").hidden=view==="buscar";render()}
+addEventListener("hashchange",route);
+$("#gq").addEventListener("input",()=>{if($("#gq").value.trim()){if(location.hash!=="#buscar")location.hash="#buscar";else render()}});
+
+/* ---------- tablero ---------- */
+const dateOf=e=>e.ini||e.iniObra||e.desde;
+const IDX=k=>ET.findIndex(x=>x[0]===k);const firm=e=>e.et!=="baja"&&(!!e.conv||IDX(e.et)>=IDX("inspector"));
+const grp=(k,L)=>k[0]==="*venc"?L.filter(venc):k[0]==="*firm"?L.filter(firm):L.filter(e=>k.includes(e.et));
+function tiles(el,defs,L,sec,ALLL){el.innerHTML=defs.map(([l,k,c],i)=>{const n=grp(k,k[0]==="*firm"&&ALLL?ALLL:L).length;return`<button class="tile${k[0]==="*venc"&&n?" alert":""}" data-s="${sec}" data-g="${i}"><span style="background:${c}">${l}</span><b>${n}</b></button>`}).join("")}
+document.addEventListener("click",ev=>{const b=ev.target.closest(".tile");if(!b)return;if(b.dataset.s==="sol"){fs="g"+b.dataset.g;location.hash="#solicitudes"}else{fo="g"+b.dataset.g;location.hash="#obras"}});
+function bars(el,rows,fmtv=v=>v,two){rows=rows.filter(r=>r[1]+(r[2]||0)>0);if(!rows.length){el.innerHTML=`<div class="empty">Sin datos para este filtro.</div>`;return}
+const max=Math.max(...rows.map(r=>r[1]+(r[2]||0)));el.innerHTML=`<div class="bars">${rows.map(r=>`<div class="br"><span class="l" title="${esc(r[0])}">${esc(r[0])}</span><span class="t"><i class="k1" style="width:${r[1]/max*100}%"></i>${two?`<i class="k2" style="width:${(r[2]||0)/max*100}%"></i>`:""}</span><span class="v">${esc(fmtv(r[1]+(r[2]||0)))}</span></div>`).join("")}</div>`}
+function count(L,key){const m={};for(const e of L){const k=key(e)||"Sin dato";m[k]=m[k]||[k,0,0];m[k][isObra(e)?2:1]++}return Object.values(m).sort((a,b)=>b[1]+b[2]-a[1]-a[2])}
+const CPAL=["#64b44b","#00687f","#e8a33a","#4b5a64","#93c47d","#5fa8bc","#c27ba0","#b8a24a","#9aa3a8"];
+function donut(el,rows,unit="exp."){rows=rows.filter(r=>r[1]>0);if(!rows.length){el.innerHTML=`<div class="empty">Sin datos para este filtro.</div>`;return}const top=rows.slice(0,8);if(rows.length>8)top.push(["Otras",rows.slice(8).reduce((s,r)=>s+r[1],0),rows.slice(8).reduce((s,r)=>s+(r[2]||0),0),rows.slice(8).reduce((s,r)=>s+(r[3]||0),0)]);
+const T=top.reduce((s,r)=>s+r[1],0),R0=80,r0=50;let a=-Math.PI/2;const P=(r,t)=>[(100+r*Math.cos(t)).toFixed(2),(100+r*Math.sin(t)).toFixed(2)];
+const seg=top.map((r,i)=>{const da=r[1]/T*2*Math.PI,b=a+da-(top.length>1?.012:0),lg=da>Math.PI?1:0;const d=top.length===1?`M100 20A80 80 0 1 1 99.99 20L99.99 50A50 50 0 1 0 100 50Z`:`M${P(R0,a)}A${R0} ${R0} 0 ${lg} 1 ${P(R0,b)}L${P(r0,b)}A${r0} ${r0} 0 ${lg} 0 ${P(r0,a)}Z`;a+=da;return`<path d="${d}" fill="${CPAL[i%CPAL.length]}"><title>${esc(r[0])}: ${r[1]}</title></path>`}).join("");
+el.innerHTML=`<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Gráfico de anillo">${seg}<text x="100" y="98" text-anchor="middle" font-family="Archivo" font-weight="700" font-size="30" fill="currentColor">${T}</text><text x="100" y="120" text-anchor="middle" font-family="Archivo" font-size="13" fill="currentColor" opacity=".7">${unit}</text></svg><ul>${top.map((r,i)=>`<li><i style="background:${CPAL[i%CPAL.length]}"></i><span>${esc(r[0])}${r[2]!=null?` <small>${r[2]} sol. · ${r[3]} obras</small>`:""}</span><b>${r[1]}</b></li>`).join("")}</ul></div>`}
+function columns(el,rows,fmtv=v=>v){rows=rows.filter(r=>r[1]>0);if(!rows.length){el.innerHTML=`<div class="empty">Sin datos para este filtro.</div>`;return}const max=Math.max(...rows.map(r=>r[1])),tot=rows.reduce((t,r)=>t+r[1],0),pc=v=>(v/tot*100).toLocaleString("es-AR",{maximumFractionDigits:1})+" %";
+el.innerHTML=`<div class="cols">${rows.map(r=>`<div tabindex="0" title="${esc(r[0])}: ${esc(fmtv(r[1]))} (${pc(r[1])} del total)"><b>${esc(fmtv(r[1]))}</b><small class="pc">${pc(r[1])}</small><i style="height:${Math.max(1,r[1]/max*100)*0.8}%"></i></div>`).join("")}</div><div class="colx">${rows.map(r=>`<span title="${esc(r[0])}">${esc(r[0])}</span>`).join("")}</div>`}
+function lineC(el,ser,yl){const xs=[...new Set(ser.flatMap(s=>s.pts.map(p=>p[0])))].sort();if(xs.length<2){el.innerHTML=`<p class="mut">Hace falta más de un año con datos para ver la evolución.</p>`;return}
+const W=420,H=170,l=40,r=12,t=12,b=26,max=Math.max(1,...ser.flatMap(s=>s.pts.map(p=>p[1])));const X=i=>l+i*(W-l-r)/(xs.length-1),Y=v=>t+(H-t-b)*(1-v/max);const tk=[0,.5,1].map(f=>Math.round(max*f));
+el.innerHTML=`<div class="lg">${ser.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join("")}</div><div class="lc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(yl)}">${tk.map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".15"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".7">${v}</text>`).join("")}${xs.map((x,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${esc(x)}</text>`).join("")}${ser.map(s=>{const p=s.pts.map(q=>[X(xs.indexOf(q[0])),Y(q[1]),q]);return`<polyline fill="none" stroke="${s.c}" stroke-width="2.5" points="${p.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ")}"/>${p.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="${s.c}"><title>${esc(s.n)} ${esc(q[2][0])}: ${q[2][1]} días (${q[2][2]} exp.)</title></circle>`).join("")}`}).join("")}</svg></div>`}
+function tablero(){const f=F(),L=base(f).filter(e=>inP(dateOf(e),f));
+tiles($("#t-sol"),TS,L.filter(e=>!isObra(e)),"sol",L);tiles($("#t-obr"),TO,L.filter(isObra),"obr");
+const A=L.filter(e=>!["baja","archivo","pagado"].includes(e.et));
+donut($("#c-dist"),count(A,e=>U(e.dist)).map(r=>[r[0],r[1]+r[2],r[1],r[2]]));bars($("#c-dpto"),count(A,e=>U(e.dpto)).slice(0,15),v=>v,true)}
+
+/* ---------- listas ---------- */
+function selOpts(el,defs,list,cur){el.innerHTML=`<option value="">Todas las etapas</option><option value="late">Demorados (más de ${LIM} días en la etapa)</option>`+`<optgroup label="Grupos">${defs.map((d,i)=>`<option value="g${i}">${d[0]}</option>`).join("")}</optgroup><optgroup label="Etapas">${list.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("")}</optgroup>`;el.value=cur}
+function apply(L,v,defs){if(!v)return L;if(v==="late")return L.filter(late);if(v[0]==="g")return grp(defs[+v.slice(1)][1],L);return L.filter(e=>e.et===v)}
+const RC=e=>{const t=e.et;if(t==="baja")return"s-anu";if(["legal_doc","legal_cont"].includes(t))return"s-leg";if(t==="contable")return"s-con";if(["inspector","decreto"].includes(t))return"s-fir";if(["ant_pagos","ant_adm","ant_tgp"].includes(t))return"s-ant";if(t==="ejecucion")return"s-eje";if(t==="certif")return"s-cer";if(["pago_ini","pago_adm","pago_tgp"].includes(t))return"s-pag";if(["pagado","archivo"].includes(t))return"s-fin";return"s-dde"};
+const LGS=[["s-dde","En trámite en la DDE"],["s-leg","En Legales"],["s-con","En Contable"],["s-fir","Convenio firmado"],["s-anu","Anuladas"]],LGO=[["s-ant","Esperando anticipo"],["s-eje","En ejecución"],["s-cer","A certificar"],["s-pag","En pago"],["s-fin","Pagadas"]];
+const rlg=G=>`<div class="rlg" aria-label="Referencias de color">${G.map(([c,t])=>`<span class="${c}"><i></i>${t}</span>`).join("")}</div>`;
+const rowS=e=>`<tr class="row ${RC(e)}" tabindex="0" data-id="${esc(e.id)}"><td class="num">${esc(e.n||"s/n")}</td><td>${esc(e.tit)}</td><td><span class="tag ${e.tipo==="sub"?"sub":"ui"}">${esc(TN[e.tipo]||"")}</span></td><td>${esc(e.dist)}</td><td>${esc(e.dpto)}</td><td>${esc(label(e.et))}</td><td class="num ${late(e)?"red":""}">${enEt(e)??""}</td><td>${fmt(e.ini)}</td></tr>`;
+const headS=`<tr><th>N° Exp.</th><th>Solicitante / obra</th><th>Tipo</th><th>Distribuidora</th><th>Depto.</th><th>Etapa</th><th class="num">Días en etapa</th><th>Inicio</th></tr>`;
+function tl(e){if(!e.iniObra||!e.plazo)return`<span class="mut">Sin inicio de plazo</span>`;const el=days(e.iniObra,e.finReal||undefined),p=el/e.plazo,pos=Math.max(0,Math.min(p,1))*100,c=e.finReal?"done":p>1?"red":p>.75?"amb":"";return`<div class="tl" title="${el} de ${e.plazo} días"><span style="width:${pos}%"></span><i class="${c}" style="left:${pos}%"></i></div><small class="${p>1&&!e.finReal?"red":"mut"}">${e.finReal?`Terminó en ${el} de ${e.plazo} d`:p>1?`${el-e.plazo} d vencida`:`${el} de ${e.plazo} d · faltan ${e.plazo-el}`}</small>`}
+const lastC=e=>(e.coms||[]).slice(-1)[0]?.t||"";
+function rowO(e){return`<tr class="row ${RC(e)}" tabindex="0" data-id="${esc(e.id)}"><td class="num">${esc(e.n||"s/n")}</td><td>${esc(e.tit)} <span class="tag ${e.tipo==="sub"?"sub":"ui"}">${e.tipo==="sub"?"Subsidio":"PEPAR"}</span></td><td>${esc(e.insp)}</td><td>${esc(e.dist)}</td><td>${esc(e.distr)}${e.distr&&e.dpto?" · ":""}${esc(e.dpto)}</td><td>${fmt(e.iniObra)}</td><td style="min-width:150px">${tl(e)}</td><td>${fmt(finEst(e))}</td><td>${esc(label(e.et))}</td><td>${esc(lastC(e))}</td><td class="num">${money(e.monto)}</td><td class="num">${money(e.montoR)}</td><td style="min-width:140px">${antC(e)}</td><td class="num">${e.expPago?xl(e.expPago).h:""}</td></tr>`}
+const headO=`<tr><th>N° Exp.</th><th>Obra</th><th>Inspector</th><th>Distribuidora</th><th>Distrito · Depto.</th><th>Inicio</th><th>Avance del plazo</th><th>Fin estipulado</th><th>Estado</th><th>Último comentario</th><th class="num">Monto base</th><th class="num">Monto final</th><th>Anticipo</th><th>Exp. pago</th></tr>`;
+const SK={},ETI=k=>ET.findIndex(x=>x[0]===k);
+const KEYS={"l-sol":[e=>+e.n||null,e=>e.tit,e=>TN[e.tipo],e=>e.dist,e=>e.dpto,e=>ETI(e.et),e=>enEt(e),e=>e.ini],
+"l-obr":[e=>+e.n||null,e=>e.tit,e=>e.insp,e=>e.dist,e=>[e.distr,e.dpto].filter(Boolean).join(" "),e=>e.iniObra,e=>e.iniObra&&e.plazo?days(e.iniObra,e.finReal||undefined)/e.plazo:null,e=>finEst(e),e=>ETI(e.et),e=>lastC(e),e=>e.monto,e=>e.montoR,e=>e.ant?(e.antPago||(e.antEnv?"~"+e.antEnv:"~~")):null,e=>+e.expPago||null],
+"l-bus":[e=>+e.n||null,e=>e.tit,e=>isObra(e)?"Obras":"Solicitudes",e=>e.dist,e=>e.dpto,e=>ETI(e.et)]};
+const emp=v=>v==null||v===""||(typeof v==="number"&&!isFinite(v));
+function sortL(id,L){const st=SK[id],K=KEYS[id];if(!st||!K||!K[st.i])return L;const f=K[st.i];return L.map(e=>[f(e),e]).sort((a,b)=>{const x=a[0],y=b[0];if(emp(x)&&emp(y))return 0;if(emp(x))return 1;if(emp(y))return -1;const c=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"es",{numeric:true,sensitivity:"base"});return st.d*c}).map(p=>p[1])}
+function sortHead(id,head){if(!KEYS[id])return head;let i=0;return head.replace(/<th([^>]*)>(.*?)<\/th>/g,(m,a,t)=>{const k=i++,st=SK[id],on=st&&st.i===k;return`<th${a.replace(/\s*class="[^"]*"/,"")} data-s="${k}" tabindex="0" class="srt${on?" on":""}${/class="num"/.test(a)?" num":""}" aria-sort="${on?(st.d>0?"ascending":"descending"):"none"}" title="Ordenar por ${t.replace(/<[^>]+>/g,"")}">${t}<span class="ar">${on?(st.d>0?"▲":"▼"):"↕"}</span></th>`})}
+function table(el,L,head,row,emptyMsg,wide){if(!L.length){el.innerHTML=`<div class="empty">${emptyMsg}</div>`;return}L=sortL(el.id,L);head=sortHead(el.id,head);el.innerHTML=`${el.id==="l-obr"?rlg(LGO):el.id==="l-sol"?rlg(LGS):""}<p class="mut">${L.length} expedientes${SK[el.id]?` · <button class="lnk" data-sreset>Quitar orden</button>`:""}</p><div class="${wide?"scroll":""}"><table class="stack${wide?" wide":""}"><thead>${head}</thead><tbody>${L.map(row).join("")}</tbody></table></div>`}
+function listas(){const f=F();for(const c of document.querySelectorAll("[data-c]"))c.innerHTML=[["","Todos"],...TIPOS].map(([k,l])=>`<button class="chip${f.t===k?" on":""}" data-t="${k}">${l} <span>${base({...f,t:k}).filter(e=>c.parentElement.id==="v-obras"?isObra(e):!isObra(e)).length}</span></button>`).join("");
+let S=base(f).filter(e=>(fs===("g"+TS.findIndex(t=>t[1][0]==="*firm"))||!isObra(e))&&inP(dateOf(e),f));S=apply(S,fs,TS).sort((a,b)=>(a.et==="baja")-(b.et==="baja")||(enEt(b)??-1)-(enEt(a)??-1));
+table($("#l-sol"),S,headS,rowS,exps.length?"Ningún expediente coincide.":"Todavía no hay expedientes.");
+let O=base(f).filter(e=>isObra(e)&&inP(dateOf(e),f));O=apply(O,fo,TO);const fiv=$("#fi").value;if(fiv)O=O.filter(e=>U(e.insp)===fiv);const fr=e=>e.et==="ejecucion"&&e.iniObra&&e.plazo?days(e.iniObra)/e.plazo:-1;const OG=e=>["s-ant","s-eje","s-cer","s-pag","s-fin"].indexOf(RC(e));O.sort((a,b)=>OG(a)-OG(b)||fr(b)-fr(a)||((finEst(a)||"9")<(finEst(b)||"9")?-1:1));
+table($("#l-obr"),O,headO,rowO,"Ninguna obra coincide.",true);
+const q=U($("#gq").value);if(view==="buscar"){const B=q?exps.filter(e=>U([e.n,e.tit,e.dist,e.dpto,e.distr,e.insp].join(" ")).includes(q)):[];
+table($("#l-bus"),B,`<tr><th>N° Exp.</th><th>Nombre</th><th>Sección</th><th>Distribuidora</th><th>Depto.</th><th>Etapa</th></tr>`,e=>`<tr class="row ${RC(e)}" tabindex="0" data-id="${esc(e.id)}"><td class="num">${esc(e.n||"s/n")}</td><td>${esc(e.tit)}</td><td>${isObra(e)?"Obras":"Solicitudes"}</td><td>${esc(e.dist)}</td><td>${esc(e.dpto)}</td><td>${esc(label(e.et))}</td></tr>`,q?"Sin resultados.":"Escribí arriba para buscar.")}}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-c] .chip");if(!b)return;$("#f-tipo").value=b.dataset.t;render()});
+$("#fs").addEventListener("change",e=>{fs=e.target.value;listas()});$("#fo").addEventListener("change",e=>{fo=e.target.value;listas()});$("#fi").addEventListener("change",listas);
+for(const id of["#l-sol","#l-obr","#l-bus"]){const tg=ev=>{const el=$(id),k=el.id;if(ev.target.closest("[data-sreset]")){delete SK[k];listas();return true}const th=ev.target.closest("th[data-s]");if(!th)return false;const i=+th.dataset.s,st=SK[k];SK[k]=st&&st.i===i?{i,d:-st.d}:{i,d:1};listas();el.querySelector(`th[data-s="${i}"]`)?.focus();return true};
+$(id).addEventListener("click",ev=>{tg(ev)});$(id).addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.matches("th[data-s]")){ev.preventDefault();tg(ev)}});$(id).addEventListener("click",ev=>{if(ev.target.closest("a[href]"))return;const r=ev.target.closest("[data-id]");if(r)openFicha(r.dataset.id)});$(id).addEventListener("keydown",ev=>{const r=ev.target.closest("[data-id]");if(r&&ev.key==="Enter")openFicha(r.dataset.id)})}
+
+/* ---------- reportes ---------- */
+const hdate=(e,k)=>(e.hist||[]).find(h=>h.et===k&&h.f)?.f;
+let repY=String(new Date().getFullYear());
+function reportes(){const f=F(),L=base(f);
+const X=L.filter(e=>e.ini&&e.et!=="baja").map(e=>{const a=e.fListo||hdate(e,"firma_us"),c=e.conv||hdate(e,"inspector");return{yi:e.ini.slice(0,4),yc:c?c.slice(0,4):null,a:a?days(e.ini,a):null,c:c?days(e.ini,c):null}});
+const st=v=>{v=v.filter(x=>x!=null&&x>=0);return v.length?{n:v.length,avg:Math.round(v.reduce((s,x)=>s+x,0)/v.length),min:Math.min(...v),max:Math.max(...v)}:null};
+const ys=[...new Set(X.flatMap(x=>[x.yi,x.yc]).filter(Boolean))].sort().reverse();if(!ys.includes(repY))ys.unshift(repY);
+const A=st(X.filter(x=>x.yi===repY).map(x=>x.a)),C=st(X.filter(x=>x.yi===repY&&x.yc===repY).map(x=>x.c));const mx=Math.max(1,A?.max||0,C?.max||0);
+const blk=(t,o,c,sub)=>`<div><h4>${t}</h4>${o?`<div class="stats"><div><b>${o.avg} d</b>promedio</div><div><b>${o.min} d</b>mínimo</div><div><b>${o.max} d</b>máximo</div><div><b>${o.n}</b>expedientes</div></div><div class="rng" title="Mín ${o.min} · prom ${o.avg} · máx ${o.max} días"><span class="ax"></span><span class="sp" style="left:${o.min/mx*100}%;width:${Math.max(.5,(o.max-o.min)/mx*100)}%;background:${c}"></span><span class="av" style="left:${o.avg/mx*100}%;background:${c}"></span></div><div class="rngl"><span>0</span><span>${mx} días</span></div>`:`<p class="mut">${sub}</p>`}</div>`;
+const yr=y=>{const pa=st(X.filter(x=>x.yi===y).map(x=>x.a)),pc=st(X.filter(x=>x.yi===y&&x.yc===y).map(x=>x.c));return[pa,pc]};const ya=[...ys].sort();
+$("#r-dem").innerHTML=`<div class="tools"><select id="r-y" aria-label="Año">${ys.map(y=>`<option${y===repY?" selected":""}>${y}</option>`).join("")}</select></div><div class="dem">${blk(`Trámites iniciados en ${repY}: inicio a listo para firma CyC`,A,"#00687f",`Ningún trámite iniciado en ${repY} llegó todavía a firma CyC.`)}${blk(`Iniciados y firmados en ${repY}: inicio a convenio firmado`,C,"#64b44b",`Ningún trámite iniciado en ${repY} tiene convenio firmado ese mismo año.`)}<div><h4>Evolución del promedio por año</h4><div id="r-dem2"></div></div></div>`;
+lineC($("#r-dem2"),[{n:"Listo para firma CyC (por año de inicio)",c:"#00687f",pts:ya.map(y=>[y,yr(y)[0]]).filter(p=>p[1]).map(p=>[p[0],p[1].avg,p[1].n])},{n:"Convenio firmado (iniciados y firmados el mismo año)",c:"#64b44b",pts:ya.map(y=>[y,yr(y)[1]]).filter(p=>p[1]).map(p=>[p[0],p[1].avg,p[1].n])}],"Demora promedio por año");
+$("#r-y").onchange=ev=>{repY=ev.target.value;reportes()};
+const R=L.filter(e=>["certif","pago_ini","pago_adm","pago_tgp","pagado","archivo"].includes(e.et)&&inP(e.finReal||finEst(e)||e.desde,f));
+{const P=L.filter(e=>e.et!=="baja"&&inP(e.ini||dateOf(e),f));const G={};let sd=0;for(const e of P){if(e.pot==null||e.pot===""){sd++;continue}const k=+e.pot;G[k]=(G[k]||0)+1}const ks=Object.keys(G).map(Number).sort((a,b)=>a-b);columns($("#r-pot"),ks.map(k=>[k===0?"Sin SET":k+" kVA",G[k]]));if(sd)$("#r-pot").insertAdjacentHTML("beforeend",`<p class="mut" style="margin-top:6px">${sd} expedientes sin potencia cargada.</p>`)}
+columns($("#r-obr"),count(R,e=>U(e.dpto)).map(r=>[r[0],r[1]+r[2]]));
+const I={};for(const e of L.filter(e=>e.monto&&isObra(e)&&inP(e.iniObra||e.desde,f))){const k=U(e.dpto)||"Sin dato";I[k]=(I[k]||0)+(+e.monto)}
+bars($("#r-inv"),Object.entries(I).sort((a,b)=>b[1]-a[1]).slice(0,15),v=>"$"+(v/1e6).toLocaleString("es-AR",{maximumFractionDigits:0})+" M");}
+
+function render(){if(view==="tablero"){tablero();drawMap("m-tab",curL())}if(view==="reportes"){reportes();drawMap("m-rep",curL())}if(["solicitudes","obras","buscar"].includes(view)){selOpts($("#fs"),TS,ET.filter(x=>["sol","con"].includes(x[2])).concat([BAJA]),fs);selOpts($("#fo"),TO,ET.filter(x=>["ant","obr","pag"].includes(x[2])),fo);{const k=$("#fi").value,is=[...new Set(exps.filter(isObra).map(e=>U(e.insp)).filter(Boolean))].sort();$("#fi").innerHTML=`<option value="">Todos los inspectores</option>`+is.map(x=>`<option>${esc(x)}</option>`).join("");$("#fi").value=k}listas()}}
+
+/* ---------- ficha ---------- */
+const NEWF=[["n","N° de expediente","text"],["tipo","Tipo","tipo"],["tit","Solicitante / obra","text"],["dist","Distribuidora","text"],["dpto","Departamento","text"],["distr","Distrito","text"],["loc","Localidad","text"],["coord","Coordenadas (lat, long)","coord"],["ini","Fecha de inicio del expediente","date"]];
+const MORE=[["desc","Descripción de la obra","textarea"],["pot","Potencia del transformador (kVA; 0 si no lleva)","number"],["ant","¿Tiene anticipo?","ant"],["antPct","Anticipo (% del monto base)","number"],["antExp","N° exp. de pago del anticipo","text"],["antEnv","Envío a ADM de la sol. de pago del anticipo","date"],["antPago","Fecha de pago del anticipo","date"],["fListo","Listo para firma CyC","date"],["conv","Firma del convenio","date"],["monto","Monto base ($)","number"],["plazo","Plazo de obra (días)","number"],["decreto","Decreto","text"],["fNotif","Notificación del decreto","date"],["insp","Inspector","text"],["iniObra","Inicio del plazo de obra","date"],["finReal","Fin real de obra","date"],["montoR","Monto redeterminado ($)","number"],["expPago","N° exp. de pago","text"],["fPago","Fecha de pago","date"]];
+const XF={contratos:[["desc","Descripción de la obra","textarea"],["pot","Potencia del transformador (kVA; 0 si no lleva)","number"],["monto","Monto base ($)","number"],["ant","¿Tiene anticipo?","ant"],["antPct","Anticipo (% del monto base)","number"]],ant_adm:[["antExp","N° exp. de pago del anticipo","text"],["antEnv","Envío a ADM de la sol. de pago","date"]],firma_us:[],inspector:[["monto","Monto base ($): confirmar o corregir","number"],["plazo","Plazo de obra (días)","number"]],decreto:[["decreto","N° de decreto","text"],["fNotif","Notificación del decreto a la distribuidora","date"]],ejecucion:[["insp","Inspector","text"],["antPago","Fecha de pago del anticipo","date"]],certif:[],pago_ini:[["expPago","N° de expediente de pago","text"],["montoR","Monto redeterminado: valor final de la obra ($)","number"]],pagado:[["fPago","Fecha de pago","date"]]};
+function field([k,l,t],e,pre="data-k"){const v=e[k]??(k==="antPct"&&pre==="data-x"?antDef(e):"");
+if(t==="tipo")return`<label>${l}<select ${pre}="tipo">${TIPOS.map(([a,b])=>`<option value="${a}"${v===a?" selected":""}>${b}</option>`).join("")}</select></label>`;
+if(t==="ant")return`<label>${l}<select ${pre}="ant"><option value="">No</option><option value="1"${e.ant?" selected":""}>Sí</option></select></label>`;
+if(t==="textarea")return`<label style="grid-column:1/-1">${l}<textarea ${pre}="${k}" rows="3">${esc(v)}</textarea></label>`;
+if(t==="coord")return`<label>${l}<input ${pre}="coord" type="text" value="${esc(v)}" placeholder="-31.7413, -60.5115 o link de Google Maps" inputmode="decimal"></label>`;
+return`<label>${l}<input ${pre}="${k}" type="${t}" value="${esc(v)}"${k==="n"&&e.id?" readonly":""}></label>`}
+function readF(sel,attr){const o={};for(const el of $("#panel").querySelectorAll(sel)){const k=el.getAttribute(attr);let v=el.value.trim();if(k==="ant")v=!!v;else if(["monto","montoR","plazo","antPct","pot"].includes(k))v=v===""?null:Number(v);o[k]=v}
+if(o.coord){const c=parseC(o.coord);if(c){o.coord=c[0].toFixed(6)+", "+c[1].toFixed(6);const d=GEO&&distAt(c);if(d){if("dpto"in o&&!o.dpto)o.dpto=d.dep;if("distr"in o&&!o.distr)o.distr=d.n}}}return o}
+function nextEt(e){if(e.et==="correc"){const h=(e.hist||[]).filter(x=>x.et==="correc").pop();if(h&&h.prev&&h.prev!=="correc")return h.prev}let i=ET.findIndex(x=>x[0]===e.et);if(i<0)return"ingreso";for(i++;i<ET.length;i++){const k=ET[i];if(k[2]==="ant"&&!e.ant)continue;if(k[0]==="decreto"&&e.tipo!=="sub")continue;if(k[0]==="firma_us"&&e.tipo==="sub")continue;if(k[0]==="correc")continue;return k[0]}return null}
+const CEXP="https://apps2.entrerios.gov.ar/consulta/expedientes/";
+const xl=n=>n?{h:`${esc(n)} <a href="${CEXP}#/ver?nro=${encodeURIComponent(String(n).replace(/\D/g,""))}" target="_blank" rel="noopener" title="Ver en la consulta de expedientes de la provincia">🔎 Consultar</a>`}:null;
+async function openFicha(id){openId=id;dirty=false;$("#ov").classList.add("open");document.body.style.overflow="hidden";await ficha();$("#panel").querySelector("input,select,button:not(.close)")?.focus()}
+function closeFicha(){$("#ov").classList.remove("open");document.body.style.overflow="";openId=null;if(location.hash==="#nuevo"){history.replaceState(null,"","#solicitudes");route()}}
+$("#ov").addEventListener("click",ev=>{if(ev.target.id==="ov")closeFicha()});addEventListener("keydown",ev=>{if(ev.key==="Escape"&&$("#ov").classList.contains("open"))closeFicha()});
+const antDef=e=>/^LAR\b/i.test(String(e.dist||"").trim())?30:50,antP=e=>e.ant?(e.antPct||antDef(e)):null,antM=e=>e.ant&&e.monto?Math.round(e.monto*antP(e)/100):null;
+function antC(e){if(!e.ant)return`<span class="mut">Sin anticipo</span>`;const a=[];a.push(e.antExp?"Exp. "+xl(e.antExp).h:"Exp. sin cargar");const m=antM(e);return`${a.join("")}${` · ${antP(e)}%${e.antPct?"":"*"}`}<br><small class="${e.antPago?"":"mut"}">${e.antPago?"Pagado "+fmt(e.antPago):e.antEnv?"Enviado "+fmt(e.antEnv)+", sin pagar":"Sin enviar"}${m?" · "+money(m):""}</small>`}
+function dl(e){const it=[["Descripción de la obra",e.desc],["Potencia del transformador",e.pot!=null&&e.pot!==""?(+e.pot===0?"Sin transformador (0 kVA)":e.pot+" kVA"):""],["Tipo",TN[e.tipo]],["Distribuidora",e.dist],["Departamento",e.dpto],["Distrito",e.distr],["Localidad",e.loc],["Coordenadas",e.coord],["Inicio del expediente",fmt(e.ini)],["¿Anticipo?",e.ant===true?"Sí":e.ant===false&&EN[e.et]&&ET.findIndex(x=>x[0]===e.et)>ET.findIndex(x=>x[0]==="costos")?"No":""],["Anticipo",e.ant?antP(e)+" % del monto base"+(e.antPct?"":` (por defecto${/^LAR/i.test(e.dist||"")?" para LAR":""}, sin confirmar)`):""],["Monto del anticipo",money(antM(e))],["Exp. de pago del anticipo",xl(e.antExp)],["Envío sol. pago anticipo",fmt(e.antEnv)],["Pago del anticipo",e.antPago?fmt(e.antPago)+(e.antEnv?` (${days(e.antEnv,e.antPago)} días desde el envío)`:""):""],["Listo para firma CyC",fmt(e.fListo)],["Convenio firmado",fmt(e.conv)],["Monto base",money(e.monto)],["Plazo de obra",e.plazo?e.plazo+" días":""],["Decreto",e.decreto],["Notificación del decreto",fmt(e.fNotif)],["Inspector",e.insp],["Inicio del plazo",fmt(e.iniObra)],["Fin estipulado",fmt(finEst(e))],["Fin real",fmt(e.finReal)],["Monto redeterminado (final)",money(e.montoR)],["Exp. de pago",xl(e.expPago)],["Fecha de pago",fmt(e.fPago)]].filter(x=>x[1]);
+return`<dl>${it.map(([a,b])=>`<div><dt>${a}</dt><dd>${b&&b.h?b.h:esc(b)}</dd></div>`).join("")}</dl>${e.nota?`<p><b>Notas:</b> ${esc(e.nota)}</p>`:""}`}
+async function ficha(){const nuevo=!openId,e=exps.find(x=>x.id===openId)||{tipo:$("#f-tipo").value||"ui",ini:today(),hist:[]};
+if(nuevo){$("#panel").innerHTML=`<button class="close" id="x" aria-label="Cerrar">×</button><h2>Nueva solicitud</h2><p class="mut">Cargá solo los datos del inicio. El resto se completa a medida que el expediente avanza.</p>
+<div class="fg">${NEWF.map(f=>field(f,e)).join("")}</div><label>Notas<textarea data-k="nota" rows="2"></textarea></label>
+<details class="mig" id="mig"><summary>Migrar un expediente ya vigente</summary><p class="mut">Para cargar un expediente que ya está avanzado: elegí la etapa en la que está y completá lo que se sepa.</p>
+<div class="fg"><label>Etapa actual<select id="m-et">${ALL.map(x=>`<option value="${x[0]}">${FASES[x[2]]}: ${x[1]}</option>`).join("")}</select></label><label>En esa etapa desde<input id="m-f" type="date" value="${today()}"></label></div><div class="fg">${MORE.map(f=>field(f,{})).join("")}</div></details>
+<button class="pri" id="sv">Crear expediente</button> <span id="sm" class="mut"></span>`;
+$("#x").onclick=closeFicha;$("#sv").onclick=()=>crear();return}
+const idx=ET.findIndex(x=>x[0]===e.et),nx=nextEt(e),h=(e.hist||[]).slice().reverse();
+const ids=[...new Set(h.map(x=>x.por).filter(Boolean))];if(user&&ids.length){try{const ps=await user.profiles(ids);for(const i of ids)names[i]=ps[i]?.name||(/\s/.test(i)?i:"")}catch{}}
+$("#panel").innerHTML=`<button class="close" id="x" aria-label="Cerrar">×</button><div style="float:right;margin:0 44px 6px 8px;text-align:right"><button class="sec" id="pf">🖨 Imprimir ficha (PDF)</button><br><small id="pm" class="mut"></small></div><span class="tag ${e.tipo==="sub"?"sub":"ui"}">${esc(TN[e.tipo]||"")}</span> <span class="tag">${isObra(e)?"Obra":"Solicitud y trámite"}</span>
+<h2>${esc(e.tit||"Sin nombre")}</h2><div class="mut">Exp. ${esc(e.n||"s/n")}${e.n?` <a href="${CEXP}#/ver?nro=${encodeURIComponent(e.n)}" target="_blank" rel="noopener" title="Abre este expediente en la consulta pública de la provincia">🔎 Ver en la consulta de expedientes</a>`:""} · ${esc(FASES[(EN[e.et]||ET[1])[2]])}: ${esc(label(e.et))} desde ${fmt(e.desde)||"fecha sin cargar"}${enEt(e)!=null?` (<span class="${late(e)?"red":""}">${enEt(e)} días</span>)`:""}</div>
+<div class="route">${ET.filter(x=>(x[2]!=="ant"||e.ant)&&(x[0]!=="decreto"||e.tipo==="sub")&&(x[0]!=="firma_us"||e.tipo!=="sub")&&x[0]!=="correc").map(x=>`<span class="${e.et==="baja"?"":x[0]===e.et?"c":ET.findIndex(y=>y[0]===x[0])<idx?"d":""}" title="${x[1]}"></span>`).join("")}</div>
+<div class="box"><h3>Registrar pase</h3><div class="row2"><label>Hacia<select id="to">${nx?`<option value="${nx}">${label(nx)} (siguiente)</option>`:""}${["legal_doc","legal_cont","contable"].includes(e.et)?`<option value="correc">Devolver a DDE por correcciones</option>`:""}${ALL.filter(x=>x[0]!==e.et&&x[0]!==nx&&!(x[0]==="correc"&&["legal_doc","legal_cont","contable"].includes(e.et))).map(x=>`<option value="${x[0]}">${x[0]==="baja"?"Dar de baja":FASES[x[2]]+": "+x[1]}</option>`).join("")}</select></label><label>Fecha<input id="tf" type="date" value="${today()}"></label></div>
+<div class="fg" id="xf"></div><label>Observación (opcional)<textarea id="tob" rows="2" placeholder="Ej.: vuelve por correcciones, falta documentación"></textarea></label><div style="margin-top:10px"><button class="pri" id="mv">Registrar pase</button> <span id="mm" class="mut"></span></div></div>
+${isObra(e)||e.coms?.length?`<div class="box"><h3>Comentarios de estado</h3>${(e.coms||[]).length?`<ul class="coms">${e.coms.slice().reverse().map(c=>`<li>${esc(c.t)}<br><small>${fmt(c.f)}${c.por?" · "+esc(names[c.por]||"Alguien"):""}</small></li>`).join("")}</ul>`:""}${e.et==="certif"?`<div class="row2" style="margin-bottom:10px"><label style="flex:3 1 260px">Monto redeterminado: valor final de la obra ($)<input id="mr" type="number" value="${esc(e.montoR??"")}"></label><button class="sec" id="mrb" style="flex:0 0 auto">Guardar monto</button></div>`:""}<div class="row2"><label style="flex:3 1 260px">Nuevo comentario<input id="cm" placeholder="Ej.: se emitió certificado, en ENERSA para la firma"></label><button class="sec" id="cmb" style="flex:0 0 auto">Agregar</button></div></div>`:""}${fotosBox(e)}<h3>Datos</h3>${dl(e)}<div id="mini"></div><details class="mig" id="ed"><summary>Corregir datos</summary><div class="fg">${[...NEWF,...MORE].map(f=>field(f,e)).join("")}</div><label>Notas<textarea data-k="nota" rows="2">${esc(e.nota||"")}</textarea></label><button class="pri" id="sv" style="margin-top:10px">Guardar cambios</button> <span id="sm" class="mut"></span></details>
+<h3>Historial</h3>${h.length?`<ul class="hist">${h.map(x=>`<li><b>${esc(label(x.et))}</b> · ${fmt(x.f)||"sin fecha"}${x.dias!=null?` <small>(${x.dias} días en la etapa anterior)</small>`:""}<br>${x.obs?esc(x.obs)+"<br>":""}<small>${x.por?esc(names[x.por]||"Alguien"):""}</small></li>`).join("")}</ul>`:"<p class='mut'>Sin movimientos.</p>"}`;
+const xf=()=>{$("#xf").innerHTML=(XF[$("#to").value]||[]).filter(f=>e.ant||!["antExp","antEnv","antPago"].includes(f[0])).map(f=>field(f,e,"data-x")).join("")};xf();$("#to").onchange=xf;
+$("#x").onclick=closeFicha;$("#pf").onclick=()=>imprimirFicha(e);$("#sv").onclick=()=>guardar(e);$("#mv").onclick=()=>mover(e);if($("#cmb"))$("#cmb").onclick=()=>comentar(e);if($("#mrb"))$("#mrb").onclick=()=>guardarMR(e);if($("#fu"))$("#fu").onchange=ev=>subirFotos(e,ev.target.files);for(const b of $("#panel").querySelectorAll("[data-fq]"))b.onclick=()=>quitarFoto(e,+b.dataset.fq);if(GEO)$("#mini").innerHTML=miniMap(e);$("#ed").addEventListener("input",()=>{dirty=true})}
+/* ---------- ficha imprimible (PDF) ---------- */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const W1252={"€":128,"‚":130,"„":132,"…":133,"‘":145,"’":146,"“":147,"”":148,"•":149,"–":150,"—":151};
+const pdfS=t=>{let o="";for(const ch of String(t??"")){const c=ch.codePointAt(0);let b=W1252[ch]??(c<256?c:(/\s/.test(ch)?32:-1));if(b<0)continue;if(b<32)b=32;const x=String.fromCharCode(b);o+=x==="("||x===")"||x==="\\"?"\\"+x:x}return o};
+const tw=(t,sz,bold)=>{let w=0;for(const ch of String(t??"")){const c=ch.normalize("NFD").charCodeAt(0);w+=(c>=32&&c<=126?HW[c-32]:556)}return w*sz/1000*(bold?1.06:1)};
+function wrap(t,sz,max,bold){const out=[];for(const para of String(t??"").split(/\n/)){let line="";for(const w of para.split(/\s+/).filter(Boolean)){const cand=line?line+" "+w:w;if(tw(cand,sz,bold)<=max||!line)line=cand;else{out.push(line);line=w}}out.push(line)}return out.length?out:[""]}
+function fichaPDF(e){const PW=595.28,PH=841.89,M=46,CW=PW-2*M;const pages=[];let ops,y;
+const np=()=>{ops=[];pages.push(ops);y=PH-M;ops.push("0.392 0.706 0.294 rg 0 "+(PH-8).toFixed(2)+" "+PW.toFixed(2)+" 8 re f")};
+const txt=(x,yy,s,sz,bold,col)=>ops.push(`${col||"0.17 0.2 0.22"} rg BT /${bold?"F2":"F1"} ${sz} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td (${pdfS(s)}) Tj ET`);
+const need=h=>{if(y-h<M+24)np()};
+const hr=(c="0.85 0.87 0.85")=>ops.push(`${c} RG 0.6 w ${M} ${y.toFixed(2)} m ${(PW-M).toFixed(2)} ${y.toFixed(2)} l S`);
+const sec=t=>{need(40);y-=10;txt(M,y-12,t,12,1,"0 0.408 0.498");y-=18;hr("0.392 0.706 0.294");y-=6};
+const kv=(k,v)=>{if(v==null||v==="")return;const L=wrap(v,9.5,CW-150);need(L.length*12.5+4);txt(M,y-10,k,8.5,0,"0.4 0.45 0.48");L.forEach((l,i)=>txt(M+150,y-10-i*12.5,l,9.5));y-=L.length*12.5+4};
+np();const ob=isObra(e);
+txt(M,y-14,ob?"Ficha de obra":"Ficha de solicitud",19,1);txt(M,y-28,"Dirección de Desarrollo Eléctrico · Secretaría de Energía · Entre Ríos",8.5,0,"0.4 0.45 0.48");
+const g=`Generada el ${fmt(today())}`;txt(PW-M-tw(g,8.5),y-14,g,8.5,0,"0.4 0.45 0.48");y-=44;
+for(const l of wrap(e.tit||"Sin nombre",14,CW,1)){need(18);txt(M,y-13,l,14,1);y-=18}
+txt(M,y-11,`Exp. ${e.n||"s/n"} · ${TN[e.tipo]||""} · ${e.dist||"Sin distribuidora"}`,10,0,"0.29 0.35 0.39");y-=16;
+const est=`Estado: ${FASES[(EN[e.et]||ET[1])[2]]}: ${label(e.et)} desde ${fmt(e.desde)||"fecha sin cargar"}${enEt(e)!=null?` (${enEt(e)} días)`:""}`;
+for(const l of wrap(est,10,CW-16,1)){need(16);ops.push(`0.94 0.94 0.9 rg ${M} ${(y-15).toFixed(2)} ${CW.toFixed(2)} 16 re f`);txt(M+8,y-11,l,10,1);y-=16}
+sec("Datos generales");kv("Descripción de la obra",e.desc);kv("Potencia del transformador",e.pot!=null&&e.pot!==""?(+e.pot===0?"Sin transformador (0 kVA)":e.pot+" kVA"):"");kv("Departamento",e.dpto);kv("Distrito",e.distr);kv("Localidad",e.loc);kv("Coordenadas",e.coord);kv("Inicio del expediente",fmt(e.ini));kv("Notas",e.nota);
+sec("Convenio y anticipo");kv("Listo para firma CyC",fmt(e.fListo));kv("Convenio firmado",fmt(e.conv));kv("Monto base",money(e.monto));kv("Plazo de obra",e.plazo?e.plazo+" días":"");if(e.tipo==="sub"){kv("Decreto",e.decreto);kv("Notificación del decreto",fmt(e.fNotif))}
+kv("Anticipo",e.ant?antP(e)+" % del monto base"+(e.antPct?"":" (por defecto)"):(e.ant===false?"Sin anticipo":""));if(e.ant){kv("Monto del anticipo",money(antM(e)));kv("Exp. de pago del anticipo",e.antExp);kv("Envío sol. pago anticipo",fmt(e.antEnv));kv("Pago del anticipo",fmt(e.antPago))}
+if(ob||e.insp||e.iniObra){sec("Obra");kv("Inspector",e.insp);kv("Inicio del plazo",fmt(e.iniObra));kv("Fin estipulado",fmt(finEst(e)));kv("Fin real",fmt(e.finReal));if(e.iniObra&&e.plazo&&(e.finReal||["ejecucion","ant_pagos","ant_adm","ant_tgp"].includes(e.et))){const el=days(e.iniObra,e.finReal||undefined);kv("Avance del plazo",e.finReal?`Terminó en ${el} de ${e.plazo} días`:el>e.plazo?`${el-e.plazo} días vencida (${el} de ${e.plazo})`:`${el} de ${e.plazo} días · faltan ${e.plazo-el}`)}kv("Fotos cargadas",(e.fotos||[]).length?String(e.fotos.length):"")}
+if(e.montoR||e.expPago||e.fPago){sec("Pago");kv("Monto redeterminado (final)",money(e.montoR));kv("Exp. de pago",e.expPago);kv("Fecha de pago",fmt(e.fPago))}
+if((e.coms||[]).length){sec("Comentarios de estado");for(const c of e.coms){const L=wrap(c.t,9.5,CW-90);need(L.length*12.5+4);txt(M,y-10,fmt(c.f),8.5,0,"0.4 0.45 0.48");L.forEach((l,i)=>txt(M+90,y-10-i*12.5,l,9.5));y-=L.length*12.5+4}}
+const H=(e.hist||[]);if(H.length){sec("Historial de pases");const cx=[M,M+64,M+230,M+CW-70];need(16);txt(cx[0],y-9,"Fecha",8,1,"0.4 0.45 0.48");txt(cx[1],y-9,"Etapa",8,1,"0.4 0.45 0.48");txt(cx[2],y-9,"Observación",8,1,"0.4 0.45 0.48");txt(cx[3],y-9,"Días etapa ant.",8,1,"0.4 0.45 0.48");y-=14;
+for(const x of H){const A=wrap(label(x.et),9,cx[2]-cx[1]-8),B=wrap(x.obs||"",9,cx[3]-cx[2]-8),n=Math.max(A.length,B.length);need(n*11.5+6);txt(cx[0],y-9,fmt(x.f)||"s/f",9);A.forEach((l,i)=>txt(cx[1],y-9-i*11.5,l,9));B.forEach((l,i)=>txt(cx[2],y-9-i*11.5,l,9,0,"0.29 0.35 0.39"));if(x.dias!=null)txt(cx[3],y-9,x.dias+" d",9);y-=n*11.5+3;hr();y-=3}}
+const objs=[];const add=s=>{objs.push(s);return objs.length};
+add("<< /Type /Catalog /Pages 2 0 R >>");add("");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+const kids=[];pages.forEach((p,i)=>{const foot=`Seguimiento de obras DDE · Exp. ${e.n||"s/n"} · página ${i+1} de ${pages.length}`;p.push(`0.4 0.45 0.48 rg BT /F1 8 Tf ${M} 26 Td (${pdfS(foot)}) Tj ET`);const st=p.join("\n");const c=add(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R >>`))});
+objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+let out="%PDF-1.4\n%\xe2\xe3\xcf\xd3\n";const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});const xr=out.length;
+out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}
+async function imprimirFicha(e){const m=$("#pm");const fn=`Ficha exp ${e.n||"sn"} - ${String(e.tit||"").replace(/[\\/:*?"<>|]+/g," ").slice(0,60)}.pdf`;try{const u=fichaPDF(e);if(downloads){await downloads.save({filename:fn,data:u});if(m)m.textContent="PDF descargado."}else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([u],{type:"application/pdf"}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1500)}}catch(err){if(m)m.textContent=err?.code==="declined"?"Descarga cancelada.":"No se pudo generar el PDF: "+(err?.message||err)}}
+/* ---------- potencias (carga inicial desde memorias descriptivas) ---------- */
+const POT0={"2168342":16,"2271609":10,"2272989":25,"2304539":5,"2412347":25,"2424170":40,"2456592":5,"2475707":5,"2477928":40,"2484736":5,"2496254":10,"2520554":63,"2529587":5,"2537715":16,"2539014":5,"2546831":5,"2550670":5,"2557326":10,"2567417":10,"2587084":5,"2591360":5,"2592537":5,"2604242":5,"2615404":5,"2616538":5,"2617294":5,"2623661":5,"2631990":16,"2637183":10,"2651181":5,"2652349":10,"2654278":10,"2660591":160,"2671080":10,"2672553":5,"2672619":5,"2690004":5,"2690008":5,"2691352":16,"2691804":400,"2698482":16,"2706346":5,"2707173":10,"2713153":400,"2713189":10,"2735978":5,"2736017":5,"2737728":10,"2740243":160,"2740960":5,"2756567":5,"2761199":5,"2767101":63,"2774194":5,"2774197":5,"2788680":16,"2790058":160,"2790069":25,"2799004":5,"2799862":5,"2804103":100,"2804998":5,"2821719":5,"2821726":5,"2825426":5,"2825830":5,"2827582":25,"2827760":5,"2843347":5,"2850806":10,"2869328":10,"2870173":5,"2874044":5,"2888242":5,"2893176":5,"2894333":16,"2900101":5,"2908816":63,"2913066":63,"2927450":10,"2941211":5,"2947846":10,"2953004":16,"2953715":5,"2981203":25,"2994505":10,"3012249":16,"3021393":0,"3028443":5,"3032237":63,"3046592":10,"3048837":5,"3058474":10,"3060430":10,"3062574":10,"3071933":10,"3075555":16,"3081733":250,"3086825":63,"3088648":10,"3093750":5,"3096124":250,"3100611":160,"3105364":100,"3105978":5,"3110424":5,"3127596":5,"3127759":0,"3130251":10,"3140109":5,"3140688":10,"3143488":10,"3146424":16,"3147861":160,"3159985":10,"3165364":250,"3165394":10,"3168538":10,"3188063":25,"3191955":5,"3202099":16,"3211667":16,"3211793":63,"3218664":10,"3225577":100,"3227410":10,"3229511":16,"3233564":16,"3241988":40,"3246307":160,"3254266":5,"3255387":10,"3260632":10,"3270307":10,"3285142":63,"3295060":100,"3306297":5,"3315239":10,"3327228":5,"3331135":5,"3331620":10,"3372919":0,"3375871":10,"3375891":200,"3386436":10,"3390815":0,"3391658":10,"3395929":10,"3420439":10,"3421021":100,"3426209":630,"3428251":63,"3436398":160,"3461478":16,"3462892":16,"3489882":10};let potHecho=false;
+async function cargarPotencias(){if(potHecho||!db)return;potHecho=true;const L=exps.filter(e=>(e.pot==null||e.pot==="")&&POT0[e.n]!=null);let i=0;for(const e of L){try{await put(e.id,{...strip(e),pot:POT0[e.n]});i++}catch{}if(i%20===19)await new Promise(r=>setTimeout(r,400))}}
+
+const strip=e=>{const{id,...r}=e;return JSON.parse(JSON.stringify(r))};
+async function put(id,d){if(!db)throw new Error("sin conexión a la base");await db.doc("exps/"+id).set(d)}
+function upsert(x){const i=exps.findIndex(y=>y.id===x.id);if(i<0)exps.push(x);else exps[i]=x}
+async function crear(){const o=readF("[data-k]","data-k"),sm=$("#sm");if(!o.tit){sm.textContent="Falta el solicitante u obra.";return}
+const id=o.n?o.n.replace(/\D/g,"")||o.n.replace(/[^\w-]/g,""):"x"+Date.now().toString(36);if(exps.some(x=>x.id===id)){sm.textContent="Ya existe un expediente con ese número.";return}
+const mig=$("#mig").open;let d={...o,creado:Date.now()};
+if(mig){const et=$("#m-et").value,f=$("#m-f").value;d.et=et;d.desde=f;d.hist=[{et,f,obs:"Expediente migrado a la app",por:me}]}else{for(const[k]of MORE)delete d[k];d.et="ingreso";d.desde=o.ini||today();d.hist=[{et:"ingreso",f:d.desde,obs:"Alta en la app",por:me}]}
+for(const k in d)if(d[k]===""||d[k]===null)delete d[k];
+$("#sv").disabled=true;sm.textContent="Guardando…";try{await put(id,d);upsert({id,...d});openId=id;history.replaceState(null,"",isObra(d)?"#obras":"#solicitudes");route();ficha()}catch(err){sm.textContent="No se pudo guardar: "+(err.message||err);$("#sv").disabled=false}}
+async function guardar(e){const o=readF("#ed [data-k]","data-k");const d={...strip(e),...o};for(const k in d)if(d[k]===""||d[k]===null)delete d[k];const sm=$("#sm");sm.textContent="Guardando…";
+try{await put(e.id,d);dirty=false;upsert({id:e.id,...d});render();ficha()}catch(err){sm.textContent="No se pudo guardar: "+(err.message||err)}}
+async function mover(e){const to=$("#to").value,f=$("#tf").value||today(),obs=$("#tob").value.trim(),x=readF("[data-x]","data-x");
+const d={...strip(e),...x};d.hist=[...(e.hist||[]),{et:to,f,obs,por:me,prev:e.et,dias:days(e.desde,f)}];d.et=to;d.desde=f;
+if(to==="firma_us"&&!d.fListo)d.fListo=f;if(to==="inspector"&&!d.conv)d.conv=f;if(to==="ant_adm"&&d.ant&&!d.antEnv)d.antEnv=f;if(to==="ejecucion"&&d.ant&&!d.antPago)d.antPago=f;if(to==="ejecucion"&&!d.iniObra)d.iniObra=d.tipo==="sub"&&d.fNotif?d.fNotif:d.ant&&d.antPago?d.antPago:f;if(to==="certif"&&!d.finReal)d.finReal=f;if(to==="pagado"&&!d.fPago)d.fPago=f;
+for(const k in d)if(d[k]===""||d[k]===null)delete d[k];
+$("#mv").disabled=true;$("#mm").textContent="Guardando…";try{await put(e.id,d);upsert({id:e.id,...d});render();ficha()}catch(err){$("#mv").disabled=false;$("#mm").textContent="No se pudo guardar: "+(err.message||err)}}
+
+async function guardarMR(e){const v=$("#mr").value.trim();const d={...strip(e)};if(v==="")delete d.montoR;else d.montoR=Math.round(Number(v));$("#mrb").disabled=true;try{await put(e.id,d);upsert({id:e.id,...d});render();ficha()}catch(err){$("#mrb").disabled=false;$("#mrb").textContent="No se pudo guardar"}}
+function fotosBox(e){const F=e.fotos||[],up=e.et==="certif";if(!F.length&&!up)return"";return`<div class="box"><h3>Fotos de la obra</h3>${F.length?`<div class="fotos">${F.map((f,i)=>`<figure><a href="/_blob/${encodeURIComponent(f.id)}" target="_blank" rel="noopener"><img src="/_blob/${encodeURIComponent(f.id)}" alt="Foto ${i+1} de la obra" loading="lazy"></a><figcaption>${fmt(f.f)}${up&&assets?` · <button class="lnk" data-fq="${i}">quitar</button>`:""}</figcaption></figure>`).join("")}</div>`:`<p class="mut">Todavía no hay fotos.</p>`}${up?(assets?`<label class="sec" style="display:inline-block;cursor:pointer;margin-top:6px">Subir fotos<input id="fu" type="file" accept="image/*" multiple hidden></label> <span id="fm" class="mut"></span>`:`<p class="mut">Para subir fotos necesitás permiso de edición en esta app.</p>`):""}</div>`}
+async function subirFotos(e,files){if(!files||!files.length||!assets)return;const m=$("#fm"),add=[];let i=0;for(const f of files){i++;m.textContent=`Subiendo ${i} de ${files.length}…`;try{const r=await assets.upload(f);add.push({id:r.id,f:today(),por:me,n:f.name})}catch(err){m.textContent="No se pudo subir "+f.name+": "+(err?.message||err)}}
+if(!add.length)return;const d={...strip(e)};d.fotos=[...(e.fotos||[]),...add];try{await put(e.id,d);upsert({id:e.id,...d});ficha()}catch(err){m.textContent="Las fotos se subieron pero no se pudieron guardar en el expediente."}}
+async function quitarFoto(e,i){const d={...strip(e)};d.fotos=(e.fotos||[]).filter((_,j)=>j!==i);if(!d.fotos.length)delete d.fotos;try{await put(e.id,d);upsert({id:e.id,...d});ficha()}catch{}}
+async function comentar(e){const t=$("#cm").value.trim();if(!t)return;const d={...strip(e)};d.coms=[...(e.coms||[]),{f:today(),t,por:me}];$("#cmb").disabled=true;try{await put(e.id,d);upsert({id:e.id,...d});render();ficha()}catch(err){$("#cmb").disabled=false;$("#cm").value=t+"  (no se pudo guardar)"}}
+/* ---------- importación desde la planilla ---------- */
+const dt=s=>{s=String(s||"").trim();const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return"";const y=+m[3];if(y<2000||y>2100)return"";return m[3]+"-"+pad(m[2])+"-"+pad(m[1])};
+const nm=s=>{s=String(s||"").replace(/[^\d.,-]/g,"");if(!s)return null;if(s.includes(",")&&!s.includes("."))s=s.replace(/\.(?=\d{3})/g,"").replace(",",".");else s=s.replace(/,/g,"");const v=parseFloat(s);return isFinite(v)&&v>0?Math.round(v):null};
+const ex=s=>String(s||"").replace(/\D/g,"");
+async function getV(range){const r=await mcp.callTool("Google Sheets","get_values",{spreadsheetId:SHEET,range});let p=r?.payload??r;if(typeof p==="string")p=JSON.parse(p);if(p?.content?.[0]?.text)p=JSON.parse(p.content[0].text);if(p?.structuredContent)p=p.structuredContent;return p?.values||[]}
+async function importar(){const m=$("#imp-m"),b=$("#imp-b");b.disabled=true;try{m.textContent="Leyendo la planilla…";
+const [ui,ob,tr,su]=await Promise.all([getV("'USUARIOS INDIVIDUALES'!D6:U600"),getV("OBRAS!B5:U600"),[],getV("SUBSIDIOS!B6:V80")]);
+const M={};const H=(d,et,f,obs)=>{if(f||et===d.et)d.hist.push({et,f,obs:obs||"Importado de la planilla"})};
+for(const r of ui){const n=ex(r[2]);if(!n||!r[3])continue;const d={n,tipo:"ui",tit:String(r[3]).trim(),dist:String(r[5]||"").trim(),ini:dt(r[0]),hist:[]};
+const J=dt(r[6]),K=dt(r[7]),Lv=dt(r[8]),N=dt(r[10]),P=dt(r[13]),T=dt(r[16]),Up=dt(r[17]);if(Lv)d.fListo=Lv;if(N)d.conv=N;if(P||T||ex(r[12]))d.ant=true;
+H(d,"ingreso",d.ini);H(d,"legal_cont",J);H(d,"contable",K);H(d,"firma_us",Lv);H(d,"inspector",N);H(d,"ant_adm",P);H(d,"ant_tgp",T);
+const a=String(r[4]||"").trim();d.et={"Legales":"legal_cont","Contable":"contable","DDE - Correcciones":"correc","DDE - Firma CyC":"firma_us","DDE - Firmado":"inspector","Anulado":"baja"}[a]||(d.hist.length?d.hist[d.hist.length-1].et:"ingreso");
+{const ax=ex(r[12]);if(ax)d.antExp=ax;if(P)d.antEnv=P;if(Up)d.antPago=Up;}M[n]=d}
+for(const r of ob){const n=ex(r[0]);if(!n||!r[1])continue;const d=M[n]||{n,tipo:"ui",tit:String(r[1]).trim(),hist:[]};M[n]=d;
+Object.assign(d,{insp:String(r[2]||"").trim()||d.insp,dist:String(r[3]||"").trim()||d.dist,distr:String(r[12]||"").trim(),dpto:String(r[13]||"").trim()});
+const io=dt(r[4]),pl=nm(r[5]),fr=dt(r[9]),mb=nm(r[14]),mr=nm(r[15]),fp=dt(r[17]),xp=ex(r[16])||ex(r[19]),ub=String(r[18]||"").trim();if(xp)d.expPago=xp;if(fp)d.fPago=fp;if(ub)d.coms=[{f:"",t:"Ubicación del pago (planilla): "+ub}];if(io)d.iniObra=io;if(pl)d.plazo=pl;if(fr)d.finReal=fr;if(mb)d.monto=mb;if(mr)d.montoR=mr;
+const s=String(r[11]||"").trim();if(/anticipo/i.test(r[4]||"")||s==="Anticipo"){d.ant=true;if(d.antEnv&&!d.antPago){d.et="ant_adm";if(!d.hist.some(h=>h.et==="ant_adm"))H(d,"ant_adm",d.antEnv)}else{d.et="ant_pagos";H(d,"ant_pagos","")}}
+else{H(d,"ejecucion",io);const fe=fr||finEst(d);if(s==="A certificar"){d.et="certif";H(d,"certif",fe)}else if(s==="En pago"){d.et="pago_adm";H(d,"pago_adm",fe)}else if(s==="Finalizado"){d.et="pagado";H(d,"pagado",fp||fe)}else if(io)d.et="ejecucion";else if(!d.et)d.et="ejecucion"}}
+const tmap=s=>/FIRMADO/i.test(s)?"ant_adm":/LISTO PARA LA FIRMA/i.test(s)?"firma_us":/CONTABLE/i.test(s)?"contable":/Sin Presentar/i.test(s)?"sinpres":/Esperando/i.test(s)?"tecnica":"ingreso";
+for(const r of []){const dist=String(r[2]||"").trim();if(!dist)continue;const n=ex(r[0]);const id=n||"tro-"+U(dist).replace(/\W+/g,"-").toLowerCase();const st=String(r[4]||"");
+const d={n,tipo:"tro",tit:String(r[3]||"Troncal "+dist+" (sin presentar)").trim(),dist,ini:dt(r[1]),et:tmap(st),hist:[]};if(r[6]){d.ant=true;d.decreto="Exp. anticipo "+r[6]}H(d,"ingreso",d.ini);H(d,d.et,dt(r[7]),"Importado de la planilla ("+st.toLowerCase()+")");M[id]=d}
+for(const r of su){const n=ex(r[0]);if(!n||!r[1])continue;const io=dt(r[4]),d={n,tipo:"sub",tit:String(r[1]).trim(),insp:String(r[2]||"").trim(),dist:String(r[3]||"").trim(),distr:String(r[12]||"").trim(),dpto:String(r[13]||"").trim(),monto:nm(r[14]),plazo:nm(r[5]),decreto:String(r[19]||"").trim(),hist:[]};
+if(io){d.iniObra=io;d.et="ejecucion";H(d,"ejecucion",io)}else{d.et="contratos";d.nota="Planilla: "+String(r[4]||"sin datos");H(d,"contratos","")}M[n]=d}
+const ids=Object.keys(M);let ok=0,skip=0,err=0;
+for(let i=0;i<ids.length;i++){const id=ids[i],d=M[id],cur=exps.find(x=>x.id===id);if(cur&&(cur.hist||[]).some(h=>h.por)){skip++;continue}if(cur)for(const k of["coord","antPct","loc","desc"])if(cur[k]!=null&&cur[k]!==""&&(d[k]==null||d[k]===""))d[k]=cur[k];
+const last=d.hist.filter(h=>h.f).pop();d.desde=(d.hist.find(h=>h.et===d.et&&h.f)||{}).f||(d.et==="ingreso"?d.ini:"")||"";if(!d.hist.length)d.hist=[{et:d.et,f:d.desde,obs:"Importado de la planilla"}];
+for(const k in d)if(d[k]===""||d[k]===null||d[k]===undefined)delete d[k];d.desde=d.desde||"";
+try{await put(id,d);ok++}catch{err++}m.textContent=`Cargando ${i+1} de ${ids.length}…`;if(i%20===19)await new Promise(r=>setTimeout(r,400))}
+m.textContent=`Listo: ${ok} expedientes cargados${skip?`, ${skip} sin tocar porque ya tienen pases en la app`:""}${err?`, ${err} con error`:""}.`}
+catch(er){m.textContent="No se pudo leer la planilla: "+(er?.message||er?.code||er)+". Revisá que el conector de Google Sheets esté conectado."}finally{b.disabled=false}}
+$("#imp-b").onclick=importar;
+
+/* ---------- completar con datos de carpetas (US INDIVIDUALES) ---------- */
+const toks=s=>new Set(U(s).replace(/[^A-Z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>=4&&!["SOLICITA","SOLICITUD","ENERGIA","ELECTRICA","RURAL","DTTO","DISTRITO","DEPARTAMENTO","DPTO"].includes(w)));
+const nameOk=(a,b)=>{const A=toks(a);for(const w of toks(b))if(A.has(w))return true;return false};
+async function completarUS(){const m=$("#us-m"),b=$("#us-b"),out=$("#us-r");b.disabled=true;m.textContent="Leyendo datos…";out.innerHTML="";
+try{const r=await fetch("us.json");const US=await r.json();const res={c:0,d:0,m:0,docs:0,dud:[],fuera:[],viejo:0};let i=0;
+const L=exps.filter(e=>e.tipo!=="tro"&&US[e.n]);
+for(const e of L){i++;const u=US[e.n],d={...strip(e)};let ch=false;
+if(!nameOk(e.tit,u.t)){res.dud.push(`${e.n}: app “${e.tit}” · carpeta “${u.t}”`);continue}
+if(!e.coord&&u.c){const c=parseC(u.c),ds=c&&GEO?distAt(c):null,dp=mDep(e.dpto);if(c&&(!dp||!ds||ds.dep===dp)){d.coord=u.c;if(!d.dpto&&ds)d.dpto=ds.dep;if(!d.distr&&ds)d.distr=ds.n;res.c++;ch=true}else if(c)res.fuera.push(`${e.n} ${e.tit}: el punto cae en ${ds?GEO.deps[ds.dep]?.name||ds.dep:"fuera del mapa"}, la app dice ${e.dpto}`)}
+if(!e.desc&&u.d){d.desc=u.d;res.d++;ch=true}
+if(!e.monto&&u.m){if((u.y||0)>=2023){d.monto=u.m;res.m++;ch=true}else res.viejo++}
+if(ch){try{await put(e.id,d);upsert({id:e.id,...d});res.docs++}catch{}}m.textContent=`Revisando ${i} de ${L.length}…`;if(i%20===19)await new Promise(r=>setTimeout(r,400))}
+m.textContent=`Listo: ${res.docs} expedientes actualizados (${res.c} coordenadas, ${res.d} descripciones, ${res.m} montos). ${L.length} de la app tenían datos en las carpetas.`+(res.viejo?` ${res.viejo} montos no se usaron por ser de documentos anteriores a 2023.`:"");
+out.innerHTML=(res.fuera.length?`<h4>Coordenadas no cargadas porque caen en otro departamento (${res.fuera.length})</h4><ul>${res.fuera.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"")+(res.dud.length?`<h4>No cargados: el nombre no coincide (${res.dud.length})</h4><ul>${res.dud.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"");
+try{await db.doc("meta/us-resultado").set({f:today(),docs:res.docs,c:res.c,d:res.d,m:res.m,viejo:res.viejo,fuera:res.fuera,dud:res.dud})}catch{}render()}
+catch(err){m.textContent="No se pudo completar: "+(err?.message||err)}finally{b.disabled=false}}
+$("#us-b").onclick=completarUS;
+
+/* ---------- xlsx mínimo (sin librerías) ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+for(const[name,str]of files){const nb=enc.encode(name),db=enc.encode(str),cr=crc32(db);
+const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(14,cr,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+parts.push(new Uint8Array(h.buffer),nb,db);
+const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,cr,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+db.length}
+const cs=cen.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+const all=[...parts,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((s,a)=>s+a.length,0));let p=0;for(const a of all){out.set(a,p);p+=a.length}return out}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
+const colL=i=>{let s="";i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+/* sheets: [{name, cols:[{h,w}], rows:[[{v,s}]]}] estilos: 0 normal,1 encabezado,2 faltante,3 número,4 número faltante,5 gris (no editar) */
+function xlsx(sheets){const W=[],R=[],O=[];
+const sheetXml=sh=>{const rows=[[...sh.cols.map(c=>({v:c.h,s:1}))],...sh.rows];
+return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">${sh.freeze?`<pane xSplit="${sh.freeze}" ySplit="1" topLeftCell="${colL(sh.freeze)}2" activePane="bottomRight" state="frozen"/>`:`<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>`}</sheetView></sheetViews><cols>${sh.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c.w||14}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r,ri)=>`<row r="${ri+1}">${r.map((c,ci)=>{const ref=colL(ci)+(ri+1),s=c&&c.s?` s="${c.s}"`:"",v=c?c.v:null;if(v==null||v==="")return`<c r="${ref}"${s}/>`;if(typeof v==="number"&&isFinite(v))return`<c r="${ref}"${s}><v>${v}</v></c>`;return`<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join("")}</row>`).join("")}</sheetData>${sh.rows.length?`<autoFilter ref="A1:${colL(sh.cols.length-1)}${sh.rows.length+1}"/>`:""}</worksheet>`};
+const files=[["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets>${sheets.map((s,i)=>s.rows.length?`<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xe(s.name)}'!$A$1:$${colL(s.cols.length-1)}$${s.rows.length+1}</definedName></definedNames>`:"").find(Boolean)||""}</workbook>`],
+["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4B5A64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE08A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0EA"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFD0D4CC"/></left><right style="thin"><color rgb="FFD0D4CC"/></right><top style="thin"><color rgb="FFD0D4CC"/></top><bottom style="thin"><color rgb="FFD0D4CC"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf borderId="1" applyBorder="1"/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf fillId="3" borderId="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="164" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/><xf fillId="4" borderId="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]];
+sheets.forEach((s,i)=>files.push([`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)]));return zipStore(files)}
+
+/* ---------- planilla de faltantes ---------- */
+const etI=k=>ET.findIndex(x=>x[0]===k),past=(e,k)=>etI(e.et)>=etI(k);
+const dmy=s=>s?String(s).split("-").reverse().join("/"):"";
+function planilla(){const L=exps.filter(e=>e.tipo!=="tro"&&e.et!=="baja");const cell=(v,miss,num,ro)=>({v:v??"",s:ro?5:miss&&(v==null||v==="")?(num?4:2):num?3:0});
+const O=L.filter(isObra).sort((a,b)=>(a.tipo>b.tipo?1:a.tipo<b.tipo?-1:0)||String(a.n).localeCompare(String(b.n)));
+const S=L.filter(e=>!isObra(e)).sort((a,b)=>etI(b.et)-etI(a.et));
+const oc=[["N° Exp. (no modificar)",12],["Tipo",10],["Obra / solicitante",34],["Estado actual (no modificar)",24],["Distribuidora",14],["Departamento",14],["Distrito",16],["Localidad",16],["Coordenadas (lat, long)",22],["Descripción de la obra",34],["Monto base ($)",14],["Plazo (días)",9],["Firma del convenio",12],["Decreto (subsidios)",16],["Notificación decreto (subsidios)",14],["¿Anticipo? (Sí/No)",10],["% anticipo (vacío = 50%, LAR 30%)",12],["Exp. pago anticipo",13],["Envío sol. pago anticipo",13],["Pago del anticipo",13],["Inspector",13],["Inicio del plazo de obra",13],["Fin real de obra",13],["Monto redeterminado ($)",15],["Exp. de pago",12],["Fecha de pago",12]].map(([h,w])=>({h,w}));
+const orow=e=>{const sub=e.tipo==="sub",a=e.ant===true,ej=past(e,"ejecucion");return[cell(e.n,0,0,1),cell(TN[e.tipo],0,0,1),cell(e.tit,1),cell(label(e.et),0,0,1),cell(e.dist,1),cell(e.dpto,1),cell(e.distr,1),cell(e.loc),cell(e.coord,1),cell(e.desc,1),cell(e.monto,1,1),cell(e.plazo,1,1),cell(dmy(e.conv),!sub),cell(e.decreto,sub),cell(dmy(e.fNotif),sub&&ej),cell(e.ant===true?"Sí":e.ant===false?"No":"",!sub),cell(a?e.antPct:"",0,1),cell(a?e.antExp:"",a&&past(e,"ant_adm")),cell(a?dmy(e.antEnv):"",a&&past(e,"ant_adm")),cell(a?dmy(e.antPago):"",a&&ej),cell(e.insp,ej),cell(dmy(e.iniObra),ej),cell(dmy(e.finReal),past(e,"certif")),cell(e.montoR,past(e,"pago_ini"),1),cell(e.expPago,past(e,"pago_ini")),cell(dmy(e.fPago),past(e,"pagado"))]};
+const sc=[["N° Exp. (no modificar)",12],["Tipo",10],["Solicitante / obra",34],["Etapa actual (no modificar)",26],["Distribuidora",14],["Departamento",14],["Distrito",16],["Localidad",16],["Coordenadas (lat, long)",22],["Fecha de inicio",12],["Descripción de la obra",34],["Monto base ($)",14],["¿Anticipo? (Sí/No)",10]].map(([h,w])=>({h,w}));
+const srow=e=>{const ta=past(e,"contratos");return[cell(e.n,0,0,1),cell(TN[e.tipo],0,0,1),cell(e.tit,1),cell(label(e.et),0,0,1),cell(e.dist,1),cell(e.dpto,1),cell(e.distr,1),cell(e.loc),cell(e.coord,1),cell(dmy(e.ini),1),cell(e.desc,ta),cell(e.monto,ta,1),cell(e.ant===true?"Sí":e.ant===false?"No":"",ta&&e.tipo!=="sub")]};
+const ins=["Planilla generada por la app Seguimiento de obras DDE el "+fmt(today())+".","Amarillo: dato que falta para la etapa en la que está el expediente.","Gris: no modificar (sirve para identificar el expediente).","Fechas en formato dd/mm/aaaa. Montos sin puntos ni signo $.","Coordenadas: lat, long (ej. -31.7413, -60.5115) o el link de Google Maps.","Si no sabés un dato, dejalo vacío. Si tenés KMZ con ubicaciones, subilos junto con la planilla.","Cuando termines, subí este archivo en el chat del proyecto para cargarlo en la app."].map(t=>[{v:t}]);
+return xlsx([{name:"Obras",freeze:3,cols:oc,rows:O.map(orow)},{name:"Solicitudes en trámite",freeze:3,cols:sc,rows:S.map(srow)},{name:"Instrucciones",cols:[{h:"Cómo completar esta planilla",w:100}],rows:ins}])}
+async function descargarRespaldo(){const m=$("#pl-m");try{const txt=JSON.stringify({app:"Seguimiento de obras DDE",f:today(),exps:exps.map(e=>({...e}))});await downloads.save({filename:`Respaldo obras DDE ${today()}.json`,data:new TextEncoder().encode(txt)});m.textContent=`Respaldo con ${exps.length} expedientes.`}catch(err){m.textContent=err?.code==="declined"?"Descarga cancelada.":"No se pudo descargar: "+(err?.message||err)}}
+document.addEventListener("click",ev=>{if(ev.target.closest("#bk-b"))descargarRespaldo()});
+async function descargarPlanilla(){const m=$("#pl-m"),b=$("#pl-b");b.disabled=true;m.textContent="Armando la planilla…";try{const bin=planilla();await downloads.save({filename:`Faltantes obras DDE ${today()}.xlsx`,data:bin});m.textContent="Listo."}catch(err){m.textContent=err?.code==="declined"?"Descarga cancelada.":"No se pudo descargar: "+(err?.message||err)}finally{b.disabled=false}}
+$("#pl-b").onclick=descargarPlanilla;
+
+
+/* ---------- mapa ---------- */
+let GEO=null;const MS={};
+const lev=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]};
+const dk=s=>U(s).replace(/\(.*?\)/g," ").replace(/\bDISTRITO\b/g," ").replace(/(\d+)\s*(RO|RA|ERO|ERA|DO|DA|TO|TA|MO|VO|°|º)\b/g,"$1").replace(/(\d+)(RO|RA|ERO|ERA|DO|DA|TO|TA|MO|VO|°|º)/g,"$1").replace(/\b(AL|DEL|DE|LA)\b/g," ").replace(/\bSUD\b/g,"SUR").replace(/\bPRIMERO\b/g,"1").replace(/\bSEGUNDO\b/g,"2").replace(/\bTERCERO\b/g,"3").replace(/\bCUARTO\b/g,"4").replace(/\bQUINTO\b/g,"5").replace(/\bSEXTO\b/g,"6").replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
+function prepGeo(g){const deps={};for(const d of g.dists){d.k=dk(d.n);const D=deps[d.dep]=deps[d.dep]||{k:d.dep,name:d.depN,ds:[],b:[1e9,1e9,-1e9,-1e9]};D.ds.push(d);D.b=[Math.min(D.b[0],d.b[0]),Math.min(D.b[1],d.b[1]),Math.max(D.b[2],d.b[2]),Math.max(D.b[3],d.b[3])]}g.deps=deps;return g}
+const mdc={};function mDep(s){const k=U(s);if(!k||!GEO)return null;if(k in mdc)return mdc[k];let r=GEO.deps[k]?k:null;if(!r){let best=3;for(const x in GEO.deps){const v=lev(k,x);if(v<best){best=v;r=x}}}return mdc[k]=r}
+function mDist(dep,s){if(!dep||!s)return null;const k=dk(s),ds=GEO.deps[dep].ds;let r=ds.find(d=>d.k===k)||ds.find(d=>d.k.startsWith(k)||k.startsWith(d.k));if(!r){let best=3;for(const d of ds){const v=lev(k,d.k);if(v<best){best=v;r=d}}}if(!r){const l=GEO.locs.find(l=>dk(l[0])===k);if(l)r=ds.find(d=>pip(l[1],l[2],d))}return r||null}
+
+/* ---------- coordenadas ---------- */
+const PJ={lon0:-60.77922581579999,lat0:-30.1590360624,kx:0.847129349974214*396.07526422293483,sc:396.07526422293483};
+function parseC(s){s=String(s||"").trim();if(!s)return null;let m=s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);let a,b;
+if(m){a=+m[1];b=+m[2]}else if(/°/.test(s)){const g=[...s.matchAll(/(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*['’′])?\s*(?:(\d+(?:[.,]\d+)?)\s*(?:"|''|”|″))?\s*([NSEOW])?/gi)];if(g.length<2)return null;const v=x=>{const n=t=>t?+t.replace(",","."):0;let r=n(x[1])+n(x[2])/60+n(x[3])/3600;if(/[SOW]/i.test(x[4]||""))r=-r;return r};a=v(g[0]);b=v(g[1])}
+else{const n=s.replace(/(\d),(\d)/g,"$1.$2").match(/-?\d+(?:\.\d+)?/g);if(!n||n.length<2)return null;a=+n[0];b=+n[1]}
+if(!isFinite(a)||!isFinite(b))return null;if(Math.abs(a)>Math.abs(b))[a,b]=[b,a];a=-Math.abs(a);b=-Math.abs(b);if(a<-35||a>-29||b<-62||b>-57)return null;return[a,b]}
+const cXY=c=>[(c[1]-PJ.lon0)*PJ.kx,(PJ.lat0-c[0])*PJ.sc];
+function distAt(c){const[x,y]=cXY(c);return GEO.dists.find(d=>pip(x,y,d))||null}
+const gmaps=c=>`https://www.google.com/maps/search/?api=1&query=${c[0]},${c[1]}`;
+const pinF=(L,m)=>L.filter(e=>{const k=CAT(e);return k&&(m==="todas"||m===k||(m==="inv"&&isObra(e)))});
+function pins(L,r){return L.map(e=>{const c=parseC(e.coord);if(!c)return"";const[x,y]=cXY(c),ob=isObra(e);return`<a href="${gmaps(c)}" target="_blank" rel="noopener" data-pin="${esc(e.id)}" aria-label="${esc(e.tit)}: abrir en Google Maps"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${CC[CAT(e)]?.[1]||"#9aa3a8"}" stroke="#fff" stroke-width="${r/3}"/></a>`}).join("")}
+function pip(x,y,d){d.rings=d.rings||d.p.split("Z").filter(Boolean).map(r=>r.slice(1).split(" ").map(t=>t.split(",").map(Number)));let c=false;for(const R of d.rings)for(let i=0,j=R.length-1;i<R.length;j=i++){const[xi,yi]=R[i],[xj,yj]=R[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+const CAT=e=>{if(e.et==="baja")return null;const f=(EN[e.et]||ET[0])[2];if(f==="sol"||f==="con")return"tram";if(f==="ant"||e.et==="ejecucion")return"ejec";return"term"};
+const CC={tram:["En trámite","#e8a33a"],ejec:["En ejecución","#00687f"],term:["Terminadas","#4b5a64"]};
+const MET={todas:["Todas",e=>CAT(e)?1:0],tram:["En trámite",e=>CAT(e)==="tram"?1:0],ejec:["En ejecución",e=>CAT(e)==="ejec"?1:0],term:["Terminadas (a certificar, en pago, pagadas)",e=>CAT(e)==="term"?1:0],inv:["Inversión (monto base)",e=>isObra(e)&&e.monto?+e.monto:0]};
+const PAL=["#eef0ea","#d9ead3","#b6d7a8","#93c47d","#64b44b","#38761d"];
+const col=(v,max)=>!v?PAL[0]:PAL[Math.min(5,1+Math.floor(v/max*4.999))];
+const fmtM=(m,v)=>m==="inv"?"$ "+(v/1e6).toLocaleString("es-AR",{maximumFractionDigits:1})+" M":String(v);
+function agg(L,m){const D={},S={};const fn=MET[m][1];for(const e of L){const dp=mDep(e.dpto);if(!dp)continue;const v=fn(e);D[dp]=(D[dp]||0)+v;const ds=mDist(dp,e.distr);if(ds){S[ds.n+"|"+dp]=(S[ds.n+"|"+dp]||0)+v}}return{D,S}}
+function sumDep(L,dp){const c={sol:0,ant:0,ej:0,cert:0,pago:0,real:0,inv:0};for(const e of L){if(mDep(e.dpto)!==dp)continue;const f=(EN[e.et]||ET[0])[2];if(!isObra(e)&&e.et!=="baja")c.sol++;if(f==="ant")c.ant++;if(e.et==="ejecucion")c.ej++;if(e.et==="certif")c.cert++;if(["pago_ini","pago_adm","pago_tgp"].includes(e.et))c.pago++;if(["pagado","archivo"].includes(e.et))c.real++;if(isObra(e)&&e.monto)c.inv+=+e.monto}return c}
+function drawMap(id,L){const el=$("#"+id);if(!el)return;if(!GEO){el.innerHTML=`<div class="empty">Cargando mapa…</div>`;return}const st=MS[id]=MS[id]||{m:"todas",dep:null};
+const {D,S}=agg(L,st.m);let svg,side="";
+if(!st.dep){const max=Math.max(1,...Object.values(D));const vb=`-10 -10 ${GEO.w+20} ${GEO.h+20}`;
+svg=`<svg viewBox="${vb}" role="img" aria-label="Mapa de Entre Ríos por departamento">${Object.values(GEO.deps).map(dp=>`<g class="dep" data-dep="${dp.k}">${dp.ds.map(d=>`<path d="${d.p}" fill="none" stroke="#4b5a64" stroke-width="3"/>`).join("")}${dp.ds.map(d=>`<path class="f" d="${d.p}" fill="${col(D[dp.k]||0,max)}" stroke="${col(D[dp.k]||0,max)}" stroke-width="1"/>`).join("")}</g>`).join("")}${Object.values(GEO.deps).map(dp=>{const x=(dp.b[0]+dp.b[2])/2,y=(dp.b[1]+dp.b[3])/2;return`<text x="${x}" y="${y}" text-anchor="middle" font-size="17" font-family="Archivo" fill="#1b2a1b" pointer-events="none" style="paint-order:stroke;stroke:#fff;stroke-width:3px">${esc(dp.name)}</text>`}).join("")}${pins(pinF(L,st.m),7)}</svg>`;
+const top=Object.entries(D).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8);side=`<div class="mside"><h4>${st.m==="todas"?"Expedientes":MET[st.m][0]} por departamento</h4>${top.length?`<ul>${top.map(([k,v])=>`<li data-go="${k}"><span>${esc(GEO.deps[k].name)}</span><b>${fmtM(st.m,v)}</b></li>`).join("")}</ul>`:`<p class="mut">Sin datos con este filtro. Muchas solicitudes todavía no tienen departamento.</p>`}</div>`}
+else{const dp=GEO.deps[st.dep],b=dp.b,pad=30,vals=dp.ds.map(d=>S[d.n+"|"+dp.k]||0),max=Math.max(1,...vals);
+svg=`<svg viewBox="${b[0]-pad} ${b[1]-pad} ${b[2]-b[0]+2*pad} ${b[3]-b[1]+2*pad}" role="img" aria-label="Distritos de ${esc(dp.name)}">${Object.values(GEO.deps).filter(x=>x.k!==dp.k).map(x=>x.ds.map(d=>`<path d="${d.p}" fill="var(--zone)" stroke="var(--line)" stroke-width="1"/>`).join("")).join("")}${dp.ds.map((d,i)=>`<path class="f" data-dis="${esc(d.n)}" d="${d.p}" fill="${col(vals[i],max)}" stroke="#4b5a64" stroke-width="1.2"/>`).join("")}${dp.ds.map(d=>`<text x="${(d.b[0]+d.b[2])/2}" y="${(d.b[1]+d.b[3])/2}" text-anchor="middle" font-size="${Math.max(9,Math.min(16,(b[2]-b[0])/22))}" font-family="Archivo" fill="#1b2a1b" pointer-events="none" style="paint-order:stroke;stroke:#fff;stroke-width:3px">${esc(d.n)}</text>`).join("")}${pins(pinF(L,st.m).filter(e=>{const c=parseC(e.coord);if(!c)return false;const[x,y]=cXY(c);return x>=b[0]-pad&&x<=b[2]+pad&&y>=b[1]-pad&&y<=b[3]+pad}),Math.max(2.5,(b[2]-b[0]+2*pad)/110))}</svg>`;
+const E=L.filter(e=>mDep(e.dpto)===dp.k),G={};for(const e of E){const ds=mDist(dp.k,e.distr);const k=ds?ds.n:"Sin distrito asignado";(G[k]=G[k]||[]).push(e)}
+const c=sumDep(L,dp.k);side=`<div class="mside"><button class="sec" data-back>← Toda la provincia</button><h4 style="font-size:20px;font-family:Faustina">${esc(dp.name)}</h4><p class="mut">${c.sol} solicitudes en trámite · ${c.ant} esperando anticipo · ${c.ej} obras en ejecución · ${c.cert} a certificar · ${c.pago} en pago · ${c.real} pagadas</p>${Object.keys(G).sort().map(k=>`<h4>${esc(k)} <span class="mut">(${G[k].length})</span></h4><ul>${G[k].map(e=>`<li data-id="${esc(e.id)}"><span>${esc(e.tit)}</span><span class="tag">${esc(label(e.et))}</span></li>`).join("")}</ul>`).join("")||`<p class="mut">No hay expedientes con este departamento cargado.</p>`}</div>`}
+const np=pinF(L,st.m).filter(e=>parseC(e.coord)).length;const lg=`<span class="mlg">0 ${PAL.slice(1).map(c=>`<i style="background:${c}"></i>`).join("")} más</span>${np?`<span class="mlg">${Object.entries(CC).filter(([k])=>st.m==="todas"||st.m===k||(st.m==="inv"&&k!=="tram")).map(([k,v])=>`<i style="background:${v[1]};border-radius:50%;width:10px"></i> ${v[0]}`).join(" ")} · ${np} con coordenadas</span>`:""}`;
+el.innerHTML=`<div class="maptools"><select data-m>${Object.entries(MET).map(([k,v])=>`<option value="${k}"${k===st.m?" selected":""}>${v[0]}</option>`).join("")}</select>${lg}</div><div class="mapw"><div class="map">${svg}<div class="tip"></div></div>${side}</div>`}
+function miniMap(e){const dp=mDep(e.dpto);if(!dp)return e.dpto?`<p class="mut">No encontré el departamento “${esc(e.dpto)}” en el mapa.</p>`:"";const D=GEO.deps[dp],ds=mDist(dp,e.distr),b=D.b,pad=20;const loc=e.loc?GEO.locs.find(l=>U(l[0])===U(e.loc)):null,cc=parseC(e.coord),cp=cc&&cXY(cc);
+return`<div class="box"><h3>Ubicación</h3>${cc?`<p style="margin:0 0 6px"><a href="${gmaps(cc)}" target="_blank" rel="noopener">📍 Abrir ${esc(e.coord)} en Google Maps</a></p>`:""}<p class="mut" style="margin:0 0 8px">${ds?`Distrito ${esc(ds.n)}, `:e.distr?`Distrito “${esc(e.distr)}” (no encontrado en el mapa), `:""}departamento ${esc(D.name)}</p><div class="map" style="max-width:420px"><svg viewBox="${b[0]-pad} ${b[1]-pad} ${b[2]-b[0]+2*pad} ${b[3]-b[1]+2*pad}">${D.ds.map(d=>`<path d="${d.p}" fill="${ds&&d===ds?"#64b44b":"#eef0ea"}" stroke="#4b5a64" stroke-width="1"/>`).join("")}${cp?`<a href="${gmaps(cc)}" target="_blank" rel="noopener"><circle cx="${cp[0].toFixed(1)}" cy="${cp[1].toFixed(1)}" r="${Math.max(3,(b[2]-b[0]+2*pad)/60)}" fill="#c62828" stroke="#fff" stroke-width="2"/></a>`:loc?`<circle cx="${loc[1]}" cy="${loc[2]}" r="6" fill="#c62828" stroke="#fff" stroke-width="2"/>`:""}</svg></div></div>`}
+document.addEventListener("change",ev=>{const s=ev.target.closest("[data-m]");if(!s)return;const id=s.closest("[id^=m-]").id;MS[id].m=s.value;render()});
+document.addEventListener("click",ev=>{const box=ev.target.closest("#m-tab,#m-rep");if(!box)return;const st=MS[box.id];const g=ev.target.closest("[data-dep]"),go=ev.target.closest("[data-go]"),bk=ev.target.closest("[data-back]"),it=ev.target.closest(".mside [data-id]");
+if(ev.target.closest("[data-pin]"))return;if(it){openFicha(it.dataset.id);return}if(bk){st.dep=null;render();return}if(go){st.dep=go.dataset.go;render();return}if(g&&!st.dep){st.dep=g.dataset.dep;render()}});
+document.addEventListener("mousemove",ev=>{const mp=ev.target.closest(".map");if(!mp)return;const tip=mp.querySelector(".tip");if(!tip)return;const pn=ev.target.closest("[data-pin]"),g=pn?null:ev.target.closest("[data-dep]"),dd=pn?null:ev.target.closest("[data-dis]");const box=mp.closest("#m-tab,#m-rep");if(!box||(!g&&!dd&&!pn)){tip.style.display="none";return}
+const L=curL(),st=MS[box.id];let h="";if(pn){const e=exps.find(x=>x.id===pn.dataset.pin);h=e?`<b>${esc(e.tit)}</b>Exp. ${esc(e.n||"s/n")} · ${esc(label(e.et))}<br>${esc(e.dist||"")}<br><span class="mut">Tocá para abrir en Google Maps</span>`:""}else if(g){const c=sumDep(L,g.dataset.dep);h=`<b>${esc(GEO.deps[g.dataset.dep].name)}</b>${c.sol} solicitudes en trámite<br>${c.ant} esperando anticipo<br>${c.ej} obras en ejecución<br>${c.cert} a certificar · ${c.pago} en pago<br>${c.real} pagadas<br>Inversión: ${fmtM("inv",c.inv)}<br><span class="mut">Tocá para ver distritos</span>`}else{const n=dd.dataset.dis,E=L.filter(e=>mDep(e.dpto)===st.dep&&mDist(st.dep,e.distr)?.n===n);h=`<b>${esc(n)}</b>${E.length} expedientes${E.slice(0,6).map(e=>`<br>· ${esc(e.tit)} <span class="mut">(${esc(label(e.et))})</span>`).join("")}${E.length>6?"<br>…":""}`}
+tip.innerHTML=h;tip.style.display="block";const r=mp.getBoundingClientRect();let x=ev.clientX-r.left+14,y=ev.clientY-r.top+14;if(x+200>r.width)x-=220;tip.style.left=x+"px";tip.style.top=y+"px"});
+document.addEventListener("mouseleave",ev=>{},true);
+const curL=()=>{const f=F();return base(f).filter(e=>inP(dateOf(e),f))};
+fetch("geo.json").then(r=>r.json()).then(g=>{GEO=prepGeo(g);render()}).catch(()=>{for(const id of["m-tab","m-rep"]){const el=$("#"+id);if(el)el.innerHTML=`<div class="empty">No se pudo cargar el mapa.</div>`}});
+
+opts();route();
+const st=$("#status");const tm=setTimeout(()=>{st.textContent="La base de datos tarda en responder. Revisá tu conexión a internet."},10000);
+(async()=>{try{user=await claude.use("user");if(user)me=await user.id()}catch{}
+try{db=await claude.use("db")}catch{}
+try{assets=await claude.use("assets")}catch{}try{downloads=await claude.use("downloads");if(downloads)$("#pl").hidden=false}catch{}
+if(!db){clearTimeout(tm);st.textContent="No se pudo conectar con la base de datos. Revisá tu conexión a internet.";return}
+db.collection("exps").onSnapshot(s=>{clearTimeout(tm);st.hidden=true;exps=s.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.tipo!=="tro");opts();render();if(openId&&!dirty&&!document.activeElement?.closest("#panel"))ficha()},er=>{clearTimeout(tm);st.hidden=false;st.textContent="Error al leer la base: "+(er?.message||er)});
+try{if(user&&await user.isOwner()){setTimeout(cargarPotencias,2500);mcp=await claude.use("mcp");if(mcp)$("#imp").hidden=false;$("#us").hidden=false}}catch{}})();
+}
+</script>
+</body>
+</html>

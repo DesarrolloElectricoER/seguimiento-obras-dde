@@ -1,0 +1,387 @@
+// Adaptador: conecta la app (escrita para la base de Claude) con Supabase.
+// Expone window.claude.use("db" | "user" | "assets" | "downloads") con la misma forma que usa index.html,
+// y agrega la pantalla de ingreso, la barra de usuario y el panel de administración.
+(function () {
+  "use strict";
+  const C = window.DDE_CONFIG;
+  const sb = window.supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true } });
+  window.sb = sb;
+
+  let perfil = null;
+  let avisarListo;
+  const listo = new Promise((r) => (avisarListo = r));
+
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clon = (v) => JSON.parse(JSON.stringify(v));
+
+  // ---------- estilos propios ----------
+  const st = document.createElement("style");
+  st.textContent = `
+#us,#imp{display:none!important}
+.dde-ov{position:fixed;inset:0;z-index:100;background:var(--bg,#fff);display:grid;place-items:center;padding:20px;overflow:auto}
+.dde-ov.dde-modal{background:rgba(0,0,0,.45)}
+.dde-card{background:var(--bg,#fff);color:var(--ink,#2b3338);border:1px solid var(--line,#dde2dc);border-radius:10px;padding:26px 24px;width:min(420px,100%);box-shadow:0 10px 40px rgba(0,0,0,.15)}
+.dde-card.dde-ancha{width:min(860px,100%)}
+.dde-card h2{margin:0 0 6px;font-family:Faustina,Georgia,serif}
+.dde-card p{margin:0 0 14px;color:var(--mut,#66737b)}
+.dde-card label{display:block;margin:10px 0;font-weight:500}
+.dde-card input[type=email],.dde-card input[type=password],.dde-card input[type=text]{display:block;width:100%;margin-top:4px;padding:9px 10px;font:inherit;border:1px solid var(--line,#ccd);border-radius:6px;background:var(--bg);color:var(--ink)}
+.dde-btn{font:inherit;font-weight:600;padding:9px 16px;border-radius:6px;border:0;background:var(--gr,#64b44b);color:#fff;cursor:pointer}
+.dde-btn.dde-sec{background:transparent;color:var(--ink);border:1px solid var(--line,#ccd)}
+.dde-btn:disabled{opacity:.6;cursor:wait}
+.dde-lnk{background:none;border:0;padding:0;font:inherit;color:var(--pe,#00687f);text-decoration:underline;cursor:pointer}
+.dde-msg{min-height:1.4em;margin-top:10px;color:var(--red,#b3261e)}
+.dde-msg.ok{color:var(--gr2,#3f8a2b)}
+.dde-logo{display:flex;gap:10px;align-items:center;margin-bottom:16px}
+.dde-logo b{background:var(--gr,#64b44b);color:#fff;border-radius:6px;padding:4px 8px;font-family:Faustina,serif}
+.dde-user{display:flex;gap:12px;align-items:center;font-size:14px;color:inherit;margin-left:auto;flex-wrap:wrap}
+.dde-user button{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.dde-tabla{width:100%;border-collapse:collapse;margin:8px 0 18px;font-size:14px}
+.dde-tabla th,.dde-tabla td{border-bottom:1px solid var(--line,#dde2dc);padding:6px 6px;text-align:left;vertical-align:middle}
+.dde-fila{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.dde-fila label{flex:1 1 160px;margin:6px 0}
+.dde-sep{border:0;border-top:1px solid var(--line,#dde2dc);margin:18px 0}
+`;
+  document.head.appendChild(st);
+
+  function capa(html, modal) {
+    const d = document.createElement("div");
+    d.className = "dde-ov" + (modal ? " dde-modal" : "");
+    d.innerHTML = html;
+    document.body.appendChild(d);
+    return d;
+  }
+  const logo = `<div class="dde-logo"><b>ER</b><span>Secretaría de Energía · Desarrollo Eléctrico</span></div>`;
+
+  // ---------- ingreso ----------
+  async function pantallaIngreso() {
+    let primera = false;
+    try { const { data } = await sb.rpc("hay_usuarios"); primera = data === false; } catch {}
+    const d = capa(`<form class="dde-card" autocomplete="on">${logo}
+      <h2>${primera ? "Crear la cuenta de administrador" : "Seguimiento de obras DDE"}</h2>
+      <p>${primera ? "Todavía no hay usuarios. Esta primera cuenta va a poder dar de alta al resto." : "Ingresá con tu email y contraseña."}</p>
+      ${primera ? `<label>Nombre y apellido<input type="text" name="nombre" required autocomplete="name"></label>` : ""}
+      <label>Email<input type="email" name="email" required autocomplete="username"></label>
+      <label>Contraseña<input type="password" name="clave" required minlength="${primera ? 8 : 1}" autocomplete="${primera ? "new-password" : "current-password"}"></label>
+      <button class="dde-btn" type="submit">${primera ? "Crear cuenta" : "Ingresar"}</button>
+      <div class="dde-msg" data-m></div>
+      ${primera ? "" : `<p style="margin-top:14px;font-size:14px">¿No tenés cuenta o te olvidaste la contraseña? Pedíselo a quien administra la app.</p>`}
+    </form>`);
+    const f = d.querySelector("form"), m = d.querySelector("[data-m]"), b = f.querySelector("button");
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      b.disabled = true; m.className = "dde-msg"; m.textContent = primera ? "Creando…" : "Ingresando…";
+      const email = f.email.value.trim(), clave = f.clave.value;
+      try {
+        if (primera) {
+          const { data, error } = await sb.functions.invoke("admin-usuarios", { body: { accion: "crear", email, clave, nombre: f.nombre.value.trim() } });
+          if (error) throw new Error(await errorFuncion(error));
+          if (data?.error) throw new Error(data.error);
+        }
+        const { error } = await sb.auth.signInWithPassword({ email, password: clave });
+        if (error) throw new Error(error.message === "Invalid login credentials" ? "Email o contraseña incorrectos." : error.message);
+        d.remove();
+        await entrar();
+      } catch (e) {
+        m.textContent = e.message || String(e);
+        b.disabled = false;
+      }
+    };
+  }
+
+  async function errorFuncion(error) {
+    try { const j = await error.context.json(); return j.error || error.message; } catch { return error.message; }
+  }
+
+  async function entrar() {
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) return pantallaIngreso();
+    const { data, error } = await sb.from("perfiles").select("*").eq("id", user.id).maybeSingle();
+    if (error || !data || !data.activo) {
+      const d = capa(`<div class="dde-card">${logo}<h2>Cuenta sin habilitar</h2>
+        <p>${error ? "No se pudo leer tu perfil: " + esc(error.message) : "Tu cuenta existe pero todavía no está habilitada. Pedile a quien administra la app que la active."}</p>
+        <button class="dde-btn dde-sec" data-s>Salir</button></div>`);
+      d.querySelector("[data-s]").onclick = salir;
+      return;
+    }
+    perfil = data;
+    barraUsuario();
+    avisarListo();
+  }
+
+  async function salir() {
+    await sb.auth.signOut();
+    location.reload();
+  }
+
+  // ---------- barra de usuario ----------
+  function barraUsuario() {
+    const top = document.querySelector("header.top") || document.body;
+    const d = document.createElement("div");
+    d.className = "dde-user";
+    d.innerHTML = `<span>${esc(perfil.nombre || perfil.email)}</span>${perfil.admin ? `<button data-a>Usuarios y datos</button>` : ""}<button data-c>Cambiar contraseña</button><button data-s>Salir</button>`;
+    top.appendChild(d);
+    d.querySelector("[data-s]").onclick = salir;
+    d.querySelector("[data-c]").onclick = cambiarClave;
+    const a = d.querySelector("[data-a]");
+    if (a) a.onclick = panelAdmin;
+  }
+
+  function cambiarClave() {
+    const d = capa(`<form class="dde-card">${logo}<h2>Cambiar contraseña</h2>
+      <label>Contraseña nueva<input type="password" name="c1" minlength="8" required autocomplete="new-password"></label>
+      <label>Repetila<input type="password" name="c2" minlength="8" required autocomplete="new-password"></label>
+      <div class="dde-fila"><button class="dde-btn" type="submit">Guardar</button><button class="dde-btn dde-sec" type="button" data-x>Cancelar</button></div>
+      <div class="dde-msg" data-m></div></form>`, true);
+    const f = d.querySelector("form"), m = d.querySelector("[data-m]");
+    d.querySelector("[data-x]").onclick = () => d.remove();
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (f.c1.value !== f.c2.value) { m.textContent = "Las contraseñas no coinciden."; return; }
+      const { error } = await sb.auth.updateUser({ password: f.c1.value });
+      if (error) { m.textContent = error.message; return; }
+      m.className = "dde-msg ok"; m.textContent = "Contraseña cambiada.";
+      setTimeout(() => d.remove(), 1200);
+    };
+  }
+
+  // ---------- panel de administración ----------
+  async function panelAdmin() {
+    const d = capa(`<div class="dde-card dde-ancha">
+      <div class="dde-fila" style="justify-content:space-between;align-items:center"><h2>Usuarios y datos</h2><button class="dde-btn dde-sec" data-x>Cerrar</button></div>
+      <h3>Usuarios</h3><div data-l>Cargando…</div>
+      <h3>Dar de alta un usuario</h3>
+      <p>Le das una contraseña inicial; después la puede cambiar desde “Cambiar contraseña”.</p>
+      <form class="dde-fila" data-n>
+        <label>Nombre y apellido<input type="text" name="nombre" required></label>
+        <label>Email<input type="email" name="email" required></label>
+        <label>Contraseña inicial<input type="text" name="clave" minlength="8" required></label>
+        <label style="flex:0 0 auto"><input type="checkbox" name="admin"> Administrador</label>
+        <button class="dde-btn" type="submit">Crear</button>
+      </form>
+      <div class="dde-msg" data-m></div>
+      <hr class="dde-sep">
+      <h3>Cargar respaldo</h3>
+      <p>Sube un archivo de respaldo (.json) descargado de la app. Los expedientes del archivo reemplazan a los que tengan el mismo número interno; los demás no se tocan.</p>
+      <label class="dde-btn dde-sec" style="display:inline-block">Elegir archivo<input type="file" accept=".json,application/json" hidden data-r></label>
+      <div class="dde-msg" data-rm></div>
+    </div>`, true);
+    const m = d.querySelector("[data-m]");
+    d.querySelector("[data-x]").onclick = () => d.remove();
+
+    async function lista() {
+      const { data, error } = await sb.from("perfiles").select("*").order("creado");
+      const L = d.querySelector("[data-l]");
+      if (error) { L.textContent = "Error: " + error.message; return; }
+      L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-id="${p.id}">
+        <td><input type="text" value="${esc(p.nombre)}" data-f="nombre" style="width:100%;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
+        <td>${esc(p.email || "")}</td>
+        <td><input type="checkbox" data-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
+        <td><input type="checkbox" data-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
+        <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-k>Nueva contraseña</button> · <button class="dde-lnk" data-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table>`;
+      for (const tr of L.querySelectorAll("tr[data-id]")) {
+        const id = tr.dataset.id;
+        for (const inp of tr.querySelectorAll("[data-f]")) {
+          inp.onchange = async () => {
+            const v = inp.type === "checkbox" ? inp.checked : inp.value.trim();
+            const { error } = await sb.from("perfiles").update({ [inp.dataset.f]: v }).eq("id", id);
+            m.className = "dde-msg" + (error ? "" : " ok");
+            m.textContent = error ? "No se pudo guardar: " + error.message : "Guardado.";
+          };
+        }
+        const k = tr.querySelector("[data-k]");
+        if (k) k.onclick = async () => {
+          const clave = prompt("Contraseña nueva para este usuario (mínimo 8 caracteres):");
+          if (!clave) return;
+          const r = await llamar({ accion: "clave", id, clave });
+          m.className = "dde-msg" + (r ? " ok" : ""); if (r) m.textContent = "Contraseña cambiada. Pasásela al usuario.";
+        };
+        const b = tr.querySelector("[data-b]");
+        if (b) b.onclick = async () => {
+          if (!confirm("¿Borrar este usuario? No va a poder ingresar más. Los expedientes no se tocan.")) return;
+          if (await llamar({ accion: "borrar", id })) { m.className = "dde-msg ok"; m.textContent = "Usuario borrado."; lista(); }
+        };
+      }
+    }
+    async function llamar(body) {
+      m.className = "dde-msg"; m.textContent = "Procesando…";
+      const { data, error } = await sb.functions.invoke("admin-usuarios", { body });
+      const err = error ? await errorFuncion(error) : data?.error;
+      if (err) { m.textContent = err; return null; }
+      return data || {};
+    }
+    const fn = d.querySelector("[data-n]");
+    fn.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const r = await llamar({ accion: "crear", nombre: fn.nombre.value.trim(), email: fn.email.value.trim(), clave: fn.clave.value, admin: fn.admin.checked });
+      if (r) { m.className = "dde-msg ok"; m.textContent = "Usuario creado. Pasale su email y la contraseña inicial."; fn.reset(); lista(); }
+    };
+    d.querySelector("[data-r]").onchange = async (ev) => {
+      const f = ev.target.files[0]; ev.target.value = "";
+      const rm = d.querySelector("[data-rm]");
+      if (!f) return;
+      try {
+        const j = JSON.parse(await f.text());
+        const A = Array.isArray(j) ? j : j.exps;
+        if (!Array.isArray(A)) throw new Error("el archivo no es un respaldo de la app");
+        const filas = A.filter((e) => e && e.id).map(({ id, ...r }) => ({ id: String(id), data: r }));
+        if (!confirm(`El respaldo${j.f ? " del " + j.f : ""} tiene ${filas.length} expedientes. ¿Cargarlos?`)) return;
+        for (let i = 0; i < filas.length; i += 100) {
+          rm.className = "dde-msg"; rm.textContent = `Cargando ${Math.min(i + 100, filas.length)} de ${filas.length}…`;
+          const { error } = await sb.from("exps").upsert(filas.slice(i, i + 100));
+          if (error) throw error;
+        }
+        rm.className = "dde-msg ok"; rm.textContent = `Listo: ${filas.length} expedientes cargados.`;
+        recargar("exps");
+      } catch (e) { rm.className = "dde-msg"; rm.textContent = "No se pudo cargar: " + (e.message || e); }
+    };
+    lista();
+  }
+
+  // ---------- base de datos (forma de colección/documento) ----------
+  const colecciones = {}; // nombre -> { mapa: Map, oyentes: [], canal }
+  async function leerTodo(t) {
+    const out = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await sb.from(t).select("id,data").range(desde, desde + 999);
+      if (error) throw error;
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  }
+  function emitir(c) {
+    const col = colecciones[c];
+    if (!col) return;
+    clearTimeout(col.t);
+    col.t = setTimeout(() => {
+      const snap = { docs: [...col.mapa].map(([id, d]) => ({ id, data: () => clon(d) })) };
+      for (const [ok] of col.oyentes) try { ok(snap); } catch (e) { console.error(e); }
+    }, 30);
+  }
+  async function recargar(c) {
+    const col = colecciones[c];
+    if (!col) return;
+    try {
+      const filas = await leerTodo(c);
+      col.mapa = new Map(filas.map((f) => [f.id, f.data]));
+      col.ultima = Date.now();
+      emitir(c);
+    } catch (e) {
+      for (const [, er] of col.oyentes) er && er(e);
+    }
+  }
+  function coleccion(c) {
+    return {
+      onSnapshot(ok, er) {
+        let col = colecciones[c];
+        if (!col) {
+          col = colecciones[c] = { mapa: new Map(), oyentes: [], ultima: 0 };
+          col.canal = sb.channel("cambios-" + c)
+            .on("postgres_changes", { event: "*", schema: "public", table: c }, (p) => {
+              if (p.eventType === "DELETE") col.mapa.delete(p.old.id);
+              else if (p.new && p.new.data) col.mapa.set(p.new.id, p.new.data);
+              else return recargar(c);
+              emitir(c);
+            })
+            .subscribe((estado) => { if (estado === "SUBSCRIBED" && col.ultima) recargar(c); });
+          recargar(c);
+        } else if (col.ultima) setTimeout(() => ok({ docs: [...col.mapa].map(([id, d]) => ({ id, data: () => clon(d) })) }));
+        const par = [ok, er];
+        col.oyentes.push(par);
+        return () => { col.oyentes = col.oyentes.filter((x) => x !== par); };
+      },
+    };
+  }
+  // Al volver a la pestaña después de un rato, releer por si se perdió algún cambio.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    for (const c in colecciones) if (Date.now() - colecciones[c].ultima > 120000) recargar(c);
+  });
+
+  const db = {
+    collection: coleccion,
+    doc(ruta) {
+      const [c, id] = String(ruta).split("/");
+      return {
+        async set(v) {
+          const data = clon(v);
+          const { error } = await sb.from(c).upsert({ id, data });
+          if (error) throw new Error(error.message);
+          const col = colecciones[c];
+          if (col) { col.mapa.set(id, data); emitir(c); }
+        },
+        async delete() {
+          const { error } = await sb.from(c).delete().eq("id", id);
+          if (error) throw new Error(error.message);
+          const col = colecciones[c];
+          if (col) { col.mapa.delete(id); emitir(c); }
+        },
+      };
+    },
+  };
+
+  const nombres = {};
+  const user = {
+    id: async () => perfil.id,
+    isOwner: async () => !!perfil.admin,
+    async profiles(ids) {
+      const out = {};
+      const pedir = ids.filter((i) => UUID.test(i) && !(i in nombres));
+      if (pedir.length) {
+        const { data } = await sb.from("perfiles").select("id,nombre,email").in("id", pedir);
+        for (const p of data || []) nombres[p.id] = p.nombre || p.email;
+      }
+      for (const i of ids) if (nombres[i]) out[i] = { name: nombres[i] };
+      return out;
+    },
+  };
+
+  const downloads = {
+    async save({ filename, data }) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data]));
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    },
+  };
+
+  // Fotos: bucket privado "fotos". La app pinta /_blob/<id>; acá se cambia por un enlace firmado.
+  const assets = {
+    async upload(file) {
+      const ext = (file.name.match(/\.[a-z0-9]{1,5}$/i) || [""])[0].toLowerCase();
+      const id = crypto.randomUUID() + ext;
+      const { error } = await sb.storage.from("fotos").upload(id, file, { contentType: file.type || undefined });
+      if (error) throw new Error(error.message);
+      return { id };
+    },
+  };
+  const firmadas = new Map();
+  async function urlFirmada(id) {
+    const c = firmadas.get(id);
+    if (c && c.vence > Date.now()) return c.url;
+    const { data, error } = await sb.storage.from("fotos").createSignedUrl(id, 3600);
+    if (error) return null;
+    firmadas.set(id, { url: data.signedUrl, vence: Date.now() + 3000 * 1000 });
+    return data.signedUrl;
+  }
+  new MutationObserver(() => {
+    for (const el of document.querySelectorAll('img[src^="/_blob/"],a[href^="/_blob/"]')) {
+      const at = el.tagName === "IMG" ? "src" : "href";
+      const v = el.getAttribute(at);
+      const id = decodeURIComponent(v.slice(7));
+      el.setAttribute(at, "data:,");
+      urlFirmada(id).then((u) => { if (u) el.setAttribute(at, u); });
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  const servicios = { db, user, downloads, assets };
+  window.claude = { use: async (k) => { await listo; return servicios[k] || null; } };
+
+  const arrancar = () => entrar().catch((e) => { console.error(e); pantallaIngreso(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
+  else arrancar();
+})();
