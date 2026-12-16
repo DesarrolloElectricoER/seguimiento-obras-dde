@@ -118,7 +118,7 @@ main{padding-bottom:70px}
 @container (max-width:1260px){.wide{font-size:12.5px}.wide th,.wide td{padding:6px 3px}.wide td:nth-child(2){min-width:135px}}
 @container (max-width:1149px){.wide thead{display:none}.wide tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px}.wide tr{display:grid;padding:10px 12px;border:1px solid var(--line);border-radius:6px}.wide td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.wide td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.wide td:empty{display:none}.wide td:nth-child(2){min-width:0}.wide .c-fe{display:none}.wide td:nth-child(6):not(:empty),.wide td:nth-child(8):not(:empty){display:flow-root}.wide tr{background:var(--rb)}.wide td{background:transparent;text-align:start}}
 .band{max-width:1760px}
-.tiles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media(max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile span{display:flex;align-items:center;min-height:2.7em;padding:4px 8px;font-size:12.5px;line-height:1.2}
 .tile b{padding:5px 8px 7px;font-size:22px}
 .blocks>div{padding:10px 12px 4px}
@@ -176,7 +176,7 @@ const ET=[["ingreso","Expediente iniciado","sol"],["doc","Control de documentaci
 const BAJA=["baja","Baja","baja"],ALL=[...ET,BAJA],EN=Object.fromEntries(ALL.map(e=>[e[0],e]));
 const TIPOS=[["ui","PEPAR (usuarios individuales)"],["sub","Subsidios"]],TN=Object.fromEntries(TIPOS);
 const isObra=e=>["ant","obr","pag"].includes((EN[e.et]||ET[1])[2]);
-const TS=[["Revisión de documentación",["ingreso","doc","legal_doc"],"#efefef"],["Técnico y presupuestario",["tecnica","costos"],"#d9ead3"],["En Legales",["legal_cont"],"#ffff00"],["En Contable",["contable"],"#ff9900"],["DDE - Correcciones",["correc"],"#a4c2f4"],["Contratos y firma CyC",["contratos","definitivos","firma_us","firma_se","firma_dist"],"#c9daf8"],["Convenio firmado, sin obra",["inspector","decreto"],"#d9ead3"],["Convenios firmados (total)",["*firm"],"#b6d7a8"],["Anulados",["baja"],"#e6b8af"]];
+const TS=[["Revisión de documentación",["ingreso","doc","legal_doc"],"#efefef"],["Técnico y presupuestario",["tecnica","costos"],"#d9ead3"],["En Legales",["legal_cont"],"#ffff00"],["En Contable",["contable"],"#ff9900"],["DDE - Correcciones",["correc"],"#a4c2f4"],["Contratos y firma CyC",["contratos","definitivos","firma_us","firma_se","firma_dist"],"#c9daf8"],["Convenios firmados (total)",["*firm"],"#b6d7a8"],["Anulados",["baja"],"#e6b8af"]];
 const TO=[["Para pago anticipo",["ant_pagos","ant_adm","ant_tgp"],"#d5a6bd"],["En ejecución",["ejecucion"],"#d9ead3"],["Plazo vencido",["*venc"],"#f4cccc"],["Finalizadas a certificar",["certif"],"#c9daf8"],["En pago",["pago_ini","pago_adm","pago_tgp"],"#ffe599"],["Pagadas",["pagado","archivo"],"#b7e1cd"]];
 let db=null,user=null,mcp=null,assets=null,downloads=null,me=null,exps=[],fs="",fo="",openId=null,dirty=false,names={};
 const $=s=>document.querySelector(s);
