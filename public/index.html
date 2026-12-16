@@ -120,7 +120,10 @@ main{padding-bottom:70px}
 .band{max-width:1760px}
 .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media(max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile span{display:flex;align-items:center;min-height:2.7em;padding:4px 8px;font-size:12.5px;line-height:1.2}
-.tile b{padding:5px 8px 7px;font-size:22px}
+@media(min-width:821px){.blocks{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tile{display:flex;align-items:stretch;border:1px solid rgba(0,0,0,.08);padding:4px;min-height:46px;transition:filter .15s}.tile:hover{filter:brightness(.95);border-color:var(--sl)}
+.tiles .tile span{flex:1 1 auto;min-height:0;padding:2px 6px;background:none!important;font-size:12.5px;line-height:1.2}
+.tiles .tile b{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;min-width:2.2em;padding:2px 6px;background:#fff;font-size:20px;line-height:1}
 .blocks>div{padding:10px 12px 4px}
 .donut path{transition:opacity .15s;cursor:default;outline:none}.donut.hov path:not(.on){opacity:.3}.donut li.on{background:var(--zone)}.donut .dn-p{color:var(--mut);font-weight:400;font-size:11px;margin-left:4px}.donut li{cursor:default}
 @container (max-width:899px){#l-sol thead,#l-bus thead{display:none}#l-sol tbody,#l-bus tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px}#l-sol tr,#l-bus tr{display:grid;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--rb)}#l-sol td,#l-bus td{display:flow-root;border:0;background:transparent;text-align:start;padding:3px 0;padding-inline-start:8em}#l-sol td::before,#l-bus td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}#l-sol td:empty,#l-bus td:empty{display:none}}
@@ -223,7 +226,7 @@ $("#gq").addEventListener("input",()=>{if($("#gq").value.trim()){if(location.has
 const dateOf=e=>e.ini||e.iniObra||e.desde;
 const IDX=k=>ET.findIndex(x=>x[0]===k);const firm=e=>e.et!=="baja"&&(!!e.conv||IDX(e.et)>=IDX("inspector"));
 const grp=(k,L)=>k[0]==="*venc"?L.filter(venc):k[0]==="*firm"?L.filter(firm):L.filter(e=>k.includes(e.et));
-function tiles(el,defs,L,sec,ALLL){el.innerHTML=defs.map(([l,k,c],i)=>{const n=grp(k,k[0]==="*firm"&&ALLL?ALLL:L).length;return`<button class="tile${k[0]==="*venc"&&n?" alert":""}" data-s="${sec}" data-g="${i}"><span style="background:${c}">${l}</span><b>${n}</b></button>`}).join("")}
+function tiles(el,defs,L,sec,ALLL){el.innerHTML=defs.map(([l,k,c],i)=>{const n=grp(k,k[0]==="*firm"&&ALLL?ALLL:L).length;return`<button class="tile${k[0]==="*venc"&&n?" alert":""}" data-s="${sec}" data-g="${i}" style="background:${c}"><span>${l}</span><b>${n}</b></button>`}).join("")}
 document.addEventListener("click",ev=>{const b=ev.target.closest(".tile");if(!b)return;if(b.dataset.s==="sol"){fs="g"+b.dataset.g;location.hash="#solicitudes"}else{fo="g"+b.dataset.g;location.hash="#obras"}});
 function bars(el,rows,fmtv=v=>v,two){rows=rows.filter(r=>r[1]+(r[2]||0)>0);if(!rows.length){el.innerHTML=`<div class="empty">Sin datos para este filtro.</div>`;return}
 const max=Math.max(...rows.map(r=>r[1]+(r[2]||0)));el.innerHTML=`<div class="bars">${rows.map(r=>`<div class="br"><span class="l" title="${esc(r[0])}">${esc(r[0])}</span><span class="t"><i class="k1" style="width:${r[1]/max*100}%"></i>${two?`<i class="k2" style="width:${(r[2]||0)/max*100}%"></i>`:""}</span><span class="v">${esc(fmtv(r[1]+(r[2]||0)))}</span></div>`).join("")}</div>`}
