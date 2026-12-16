@@ -105,3 +105,8 @@ values ('fotos', 'fotos', false, 10485760, array['image/jpeg','image/png','image
 create policy "ver fotos" on storage.objects for select to authenticated using (bucket_id = 'fotos' and (select public.habilitado()));
 create policy "subir fotos" on storage.objects for insert to authenticated with check (bucket_id = 'fotos' and (select public.habilitado()));
 create policy "borrar fotos" on storage.objects for delete to authenticated using (bucket_id = 'fotos' and (select public.habilitado()));
+
+revoke execute on function public.es_admin() from public, anon;
+revoke execute on function public.habilitado() from public, anon;
+grant execute on function public.es_admin() to authenticated;
+grant execute on function public.habilitado() to authenticated;

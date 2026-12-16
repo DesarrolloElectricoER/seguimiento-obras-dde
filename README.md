@@ -3,7 +3,7 @@
 App web para seguir los trámites de obras de la Dirección de Desarrollo Eléctrico (Secretaría de Energía, Entre Ríos).
 
 - **Frontend:** HTML + JS estático en `public/`, publicado en Vercel (plan Hobby). Cada push a `main` se publica solo.
-- **Base de datos y usuarios:** Supabase (proyecto `seguimiento-obras-dde`, región São Paulo).
+- **Base de datos y usuarios:** Supabase (proyecto "DesarrolloElectricoER's Project", ref rrbwuaypmjfoucrorlol).
 
 ## Estructura
 
