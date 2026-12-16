@@ -91,7 +91,12 @@
   }
 
   async function errorFuncion(error) {
-    try { const j = await error.context.json(); return j.error || error.message; } catch { return error.message; }
+    const c = error && error.context;
+    try {
+      if (c && typeof c.clone === "function") { const t = await c.clone().text(); try { const j = JSON.parse(t); if (j.error) return j.error; } catch {} if (t) return t; }
+      else if (c && c.error) return c.error;
+    } catch {}
+    return "No se pudo completar la operación (" + ((error && error.message) || error) + ").";
   }
 
   async function entrar() {

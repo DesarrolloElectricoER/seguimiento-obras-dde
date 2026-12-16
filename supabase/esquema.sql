@@ -1,4 +1,5 @@
 -- Esquema completo de la base (pegar entero en Supabase > SQL Editor > Run, en un proyecto nuevo y vacío).
+-- Nota: en proyectos nuevos Supabase no da permisos automáticos sobre tablas nuevas; los GRANT del final son necesarios.
 
 create table public.perfiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -110,3 +111,8 @@ revoke execute on function public.es_admin() from public, anon;
 revoke execute on function public.habilitado() from public, anon;
 grant execute on function public.es_admin() to authenticated;
 grant execute on function public.habilitado() to authenticated;
+
+grant select, insert, update, delete on public.exps, public.meta, public.perfiles to authenticated;
+grant select on public.exps_versiones to authenticated;
+grant select, insert, update, delete on public.exps, public.meta, public.perfiles, public.exps_versiones to service_role;
+grant usage on sequence public.exps_versiones_vid_seq to service_role;
