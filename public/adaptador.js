@@ -470,6 +470,11 @@
       if (error) throw new Error(error.message);
       return { id };
     },
+    async get(id) {
+      const { data, error } = await sb.storage.from("fotos").download(id);
+      if (error) throw new Error(error.message);
+      return new Uint8Array(await data.arrayBuffer());
+    },
     async remove(ids) {
       const { error } = await sb.storage.from("fotos").remove(ids);
       if (error) throw new Error(error.message);
