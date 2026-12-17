@@ -465,10 +465,14 @@
   const assets = {
     async upload(file) {
       const ext = (file.name.match(/\.[a-z0-9]{1,5}$/i) || [""])[0].toLowerCase();
-      const id = crypto.randomUUID() + ext;
+      const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("")) + ext;
       const { error } = await sb.storage.from("fotos").upload(id, file, { contentType: file.type || undefined });
       if (error) throw new Error(error.message);
       return { id };
+    },
+    async remove(ids) {
+      const { error } = await sb.storage.from("fotos").remove(ids);
+      if (error) throw new Error(error.message);
     },
   };
   const firmadas = new Map();
