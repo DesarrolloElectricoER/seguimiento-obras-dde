@@ -328,6 +328,7 @@ if(t==="tipo")return`<label>${l}<select ${pre}="tipo">${TIPOS.map(([a,b])=>`<opt
 if(t==="ant")return`<label>${l}<select ${pre}="ant"><option value="">No</option><option value="1"${e.ant?" selected":""}>Sí</option></select></label>`;
 if(t==="textarea")return`<label style="grid-column:1/-1">${l}<textarea ${pre}="${k}" rows="3">${esc(v)}</textarea></label>`;
 if(t==="coord")return`<label>${l}<input ${pre}="coord" type="text" value="${esc(v)}" placeholder="-31.7413, -60.5115 o link de Google Maps" inputmode="decimal"></label>`;
+if(k==="insp"){const is=[...new Set(exps.map(x=>x.insp).filter(Boolean))].sort();return`<label>${l}<input ${pre}="insp" type="text" value="${esc(v)}" list="insp-dl" autocomplete="off"><datalist id="insp-dl">${is.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></label>`}
 return`<label>${l}<input ${pre}="${k}" type="${t}" value="${esc(v)}"${k==="n"&&e.id?" readonly":""}></label>`}
 /* departamentos y distritos como listas (de geo.json) */
 const nomDep=k=>GEO?.deps[k]?.name||k;
