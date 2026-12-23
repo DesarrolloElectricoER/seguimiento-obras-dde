@@ -323,19 +323,25 @@ function render(){if(view==="tablero"){tablero();drawMap("m-tab",curL())}if(view
 const PAREAS=[["mesa","Mesa de entradas y documentación",["ingreso","doc"]],["tecnica","Control técnico-presupuestario",["tecnica","costos"]],["legales","Legales",["legal_doc","legal_cont"]],["dde","Contratos y correcciones (DDE)",["contratos","correc","definitivos"]],["contable","Contable",["contable"]],["firmas","Firmas, convenios y decretos",["firma_us","firma_se","firma_dist","inspector","decreto"]],["insp","Inspección de obras",["ejecucion","certif"]],["pagos","Anticipos y pagos",["ant_pagos","ant_adm","ant_tgp","pago_ini","pago_adm","pago_tgp"]]];
 const misAreas=()=>miPerfil.admin||esAdmin?PAREAS.map(a=>a[0]):(miPerfil.areas||[]);
 let pSel=null,pInsp=null,PD=null;
+const CAPd=x=>String(x).toLowerCase().replace(/(^|[\s(])\S/g,m=>m.toUpperCase()),ob2=e=>({t:e.tit,g:e.dpto?CAPd(e.dpto):""});
 const ultNota=e=>{const c=(e.coms||[]).filter(x=>x.et===e.et).slice(-1)[0];return c?`${c.t} <span class="mut">(${fmt(c.f)})</span>`:`<span class="mut">—</span>`};
 function pendientes(){const box=$("#p-box"),mine=misAreas();
 if(!mine.length){box.innerHTML=`<div class="empty">Todavía no tenés áreas asignadas. Pedile a quien administra la app que te las marque en “Usuarios y datos”.</div>`;return}
 const S=(pSel||mine).filter(k=>mine.includes(k));const adm=miPerfil.admin||esAdmin;
 if(pInsp==null)pInsp=adm?"":(miPerfil.insp||"");
 const L=base(F());const ins=[...new Set(exps.filter(isObra).map(e=>e.insp).filter(Boolean))].sort();
-const sec=[];let tot=0,lat=0,venc=0;const hi=S.includes("insp")&&pInsp,an=S.map(k=>PAREAS.find(x=>x[0]===k)[1]);PD={secs:[],insp:hi?pInsp:"",who:hi&&S.length===1?`Inspector ${pInsp}`:an.length>3?`${an.length} áreas`:an.join(", ")+(hi?` · Inspector ${pInsp}`:"")};
+const sec=[];let tot=0,lat=0,venc=0;const hi=S.includes("insp")&&pInsp,an=S.map(k=>PAREAS.find(x=>x[0]===k)[1]);PD={secs:[],ik:null,only:S.length===1&&S[0]==="insp",an,insp:hi?pInsp:"",who:hi&&S.length===1?`Inspector ${pInsp}`:an.length>3?`${an.length} áreas`:an.join(", ")+(hi?` · Inspector ${pInsp}`:"")};
 for(const [k,nom,ets] of PAREAS){if(!S.includes(k))continue;let R=L.filter(e=>ets.includes(e.et));
 if(k==="insp"){if(pInsp)R=R.filter(e=>U(e.insp)===U(pInsp));
 const ej=R.filter(e=>e.et==="ejecucion").map(e=>{const el=e.iniObra?days(e.iniObra):null,rest=el!=null&&e.plazo?e.plazo-el:null;return{e,rest}}).sort((a,b)=>(a.rest??1e9)-(b.rest??1e9));
 const ce=R.filter(e=>e.et==="certif").map(e=>({e,esp:days(e.finReal||e.desde)})).sort((a,b)=>(b.esp||0)-(a.esp||0));
 const v=ej.filter(x=>x.rest!=null&&x.rest<0).length,pv=ej.filter(x=>x.rest!=null&&x.rest>=0&&x.rest<=15).length;venc+=v;tot+=R.length;
-PD.secs.push({nom:nom+(pInsp?" · "+pInsp:""),sub:`${R.length} obras`,tabs:[{t:`En ejecución (${ej.length}${v?`, ${v} vencidas`:""})`,cols:[["Exp.",.1],["Obra",.36],["Inspector",.12],["Inicio",.1],["Fin estip.",.1],["Estado",.22]],rows:ej.map(({e,rest})=>({c:[e.n||"s/n",e.tit,e.insp||"",fmt(e.iniObra)||"—",fmt(finEst(e))||"—",rest==null?"Sin inicio de plazo":rest<0?`Vencida hace ${-rest} d`:rest<=15?`Vence en ${rest} d`:`Faltan ${rest} d`],r:rest!=null&&rest<0}))},{t:`A certificar (${ce.length})`,cols:[["Exp.",.1],["Obra",.36],["Inspector",.12],["Fin de obra",.1],["Esperando",.1],["Última nota",.22]],rows:ce.map(({e,esp})=>{const c=(e.coms||[]).filter(x=>x.et===e.et).slice(-1)[0];return{c:[e.n||"s/n",e.tit,e.insp||"",e.finReal?fmt(e.finReal):"sin cargar",esp==null?"—":esp+" días",c?c.t:""],r:esp>90}})}]});
+const fl=[];for(const e of R){const m=[];if(e.et==="ejecucion"&&!e.iniObra)m.push("inicio del plazo");if(e.et==="certif"&&!e.finReal)m.push("fecha de fin de obra");if(!e.insp)m.push("inspector");if(m.length)fl.push({n:e.n||"s/n",t:e.tit,m:"Falta: "+m.join(", ")})}
+const ob=e=>({t:e.tit,g:e.dpto?CAPd(e.dpto):""}),wi=!pInsp,IC=e=>wi?[{t:e.insp||"—"}]:[],ICh=wi?[["Inspector",.11]]:[],ow=wi?.27:.38;
+PD.ik={venc:v,pv,enp:ej.filter(x=>x.rest!=null&&x.rest>15).length,nce:ce.length};
+PD.secs.push({ins:1,nom:"En ejecución",sub:String(ej.length),tabs:[{cols:[["Exp.",.12],["Obra",ow],...ICh,["Inicio",.12],["Fin estip.",.13],["Estado",.25]],rows:ej.map(({e,rest})=>[{t:e.n||"s/n",b:1},ob(e),...IC(e),{t:fmt(e.iniObra)||"—"},{t:fmt(finEst(e))||"—"},rest==null?{t:"Sin fecha de inicio",c:"gr"}:rest<0?{t:`Vencida hace ${-rest} d`,b:1,c:"r"}:rest<=15?{t:`Vence en ${rest} d`,b:1,c:"a"}:{t:`En plazo · faltan ${rest} d`,b:1,c:"v"}])}]},
+{ins:1,nom:"A certificar",sub:String(ce.length),tabs:[{cols:[["Exp.",.12],["Obra",ow],...ICh,["Fin de obra",.13],["Esperando",.12],["Última nota",.25]],rows:ce.map(({e,esp})=>{const c=(e.coms||[]).filter(x=>x.et===e.et).slice(-1)[0];return[{t:e.n||"s/n",b:1},ob(e),...IC(e),{t:e.finReal?fmt(e.finReal):"sin cargar",c:e.finReal?"":"gr"},{t:esp==null?"—":esp+" días",b:1,c:esp>90?"r":esp>30?"a":"v"},{t:c?c.t:"Sin notas",c:"gr"}]})}]});
+if(fl.length)PD.secs.push({ins:1,nom:"Datos para completar",sub:String(fl.length),falt:fl});
 sec.push(`<div class="psec"><h2 class="sec">${nom} <small class="mut">${R.length}${pInsp?" · "+esc(pInsp):""}</small></h2>
 ${adm||!miPerfil.insp?`<div class="tools"><select data-pinsp aria-label="Inspector"><option value="">Todos los inspectores</option>${ins.map(x=>`<option${U(x)===U(pInsp)?" selected":""}>${esc(x)}</option>`).join("")}</select></div>`:""}
 <h3>En ejecución <small class="mut">${ej.length}${v?` · <b class="red">${v} vencidas</b>`:""}${pv?` · ${pv} vencen en 15 días`:""}</small></h3>
@@ -343,10 +349,10 @@ ${ej.length?`<div class="scroll"><table class="stack"><thead><tr><th>Exp.</th><t
 <h3>A certificar <small class="mut">${ce.length}</small></h3>
 ${ce.length?`<div class="scroll"><table class="stack"><thead><tr><th>Exp.</th><th>Obra</th><th>Inspector</th><th>Fin de obra</th><th>Esperando</th><th>Última nota</th></tr></thead><tbody>${ce.map(({e,esp})=>`<tr class="row ${RC(e)}" tabindex="0" data-id="${esc(e.id)}"><td class="num">${esc(e.n||"s/n")}</td><td>${esc(e.tit)}</td><td>${esc(e.insp||"")}</td><td>${e.finReal?fmt(e.finReal):`<span class="mut">sin cargar</span>`}</td><td>${esp==null?"—":`<b class="${esp>90?"red":esp>30?"amb":""}">${esp} días</b>`}</td><td>${ultNota(e)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="mut">No hay obras a certificar.</p>`}</div>`);continue}
 R=R.map(e=>({e,d:enEt(e)})).sort((a,b)=>(b.d??-1)-(a.d??-1));const n30=R.filter(x=>x.d>LIM).length;tot+=R.length;lat+=n30;
-PD.secs.push({nom,sub:`${R.length} expedientes${n30?`, ${n30} con más de ${LIM} días`:""}`,tabs:[{t:"",cols:[["Exp.",.1],["Solicitante / obra",.34],["Etapa",.2],["Desde",.1],["Días",.06],["Última nota",.2]],rows:R.map(({e,d})=>{const c=(e.coms||[]).filter(x=>x.et===e.et).slice(-1)[0];return{c:[e.n||"s/n",e.tit,label(e.et),fmt(e.desde)||"sin fecha",d==null?"—":String(d),c?c.t:""],r:d>LIM}})}]});
+PD.secs.push({nom,sub:`${R.length}${n30?` · ${n30} con más de ${LIM} días`:""}`,tabs:[{cols:[["Exp.",.12],["Solicitante / obra",.34],["Etapa",.18],["Desde",.1],["Días",.07],["Última nota",.19]],rows:R.map(({e,d})=>{const c=(e.coms||[]).filter(x=>x.et===e.et).slice(-1)[0];return[{t:e.n||"s/n",b:1},ob2(e),{t:label(e.et)},{t:fmt(e.desde)||"sin fecha",c:e.desde?"":"gr"},{t:d==null?"—":String(d),b:d>LIM,c:d>LIM?"r":""},{t:c?c.t:"",c:"gr"}]})}]});
 sec.push(`<div class="psec"><h2 class="sec">${nom} <small class="mut">${R.length}${n30?` · <b class="red">${n30} con más de ${LIM} días</b>`:""}</small></h2>
 ${R.length?`<div class="scroll"><table class="stack"><thead><tr><th>Exp.</th><th>Solicitante / obra</th><th>Etapa</th><th>Desde</th><th>Días</th><th>Última nota</th></tr></thead><tbody>${R.map(({e,d})=>`<tr class="row ${RC(e)}" tabindex="0" data-id="${esc(e.id)}"><td class="num">${esc(e.n||"s/n")}</td><td>${esc(e.tit)}</td><td>${esc(label(e.et))}</td><td>${fmt(e.desde)||`<span class="mut">sin fecha</span>`}</td><td>${d==null?"—":`<b class="${d>LIM?"red":""}">${d}</b>`}</td><td>${ultNota(e)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="mut">Nada pendiente en esta área.</p>`}</div>`)}
-PD.k=[[tot,"pendientes"],[lat,`trabados (+${LIM} días)`],[venc,"obras vencidas"]];
+PD.k=PD.only&&PD.ik?[[PD.ik.venc,"plazo vencido","r"],[PD.ik.pv,"vencen en 15 días","a"],[PD.ik.enp,"en plazo","z"],[PD.ik.nce,"a certificar","v"]]:[[tot,"pendientes","z"],[lat,`trabados (+${LIM} días)`,"r"],...(PD.ik?[[PD.ik.venc,"obras vencidas","r"],[PD.ik.nce,"a certificar","v"]]:[])];
 box.innerHTML=`<div style="float:right;text-align:right;margin:-52px 0 6px 8px"><button class="sec" id="p-pdf">🖨 Ver / imprimir reporte (PDF)</button><br><small id="p-pm" class="mut"></small></div><p class="mut" style="margin:0 0 8px">${adm?"Como administrador ves todas las áreas. ":""}Tildá las áreas que querés ver. Los filtros de arriba también se aplican.</p>
 <div class="pchips">${adm?`<label class="pchip"><input type="checkbox" data-pall${S.length===mine.length?" checked":""}> Todos</label>`:""}${mine.map(k=>{const a=PAREAS.find(x=>x[0]===k);return`<label class="pchip"><input type="checkbox" data-parea="${k}"${S.includes(k)?" checked":""}> ${a[1]}</label>`}).join("")}</div>
 ${S.length?"":`<div class="empty">No hay áreas tildadas.</div>`}<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi" style="--c:#4b5a64"><span>Pendientes</span><b>${tot}</b><small>en las áreas elegidas</small></div><div class="kpi" style="--c:#c0504d"><span>Trabados</span><b>${lat}</b><small>más de ${LIM} días en la misma etapa</small></div><div class="kpi" style="--c:#c0504d"><span>Obras vencidas</span><b>${venc}</b><small>plazo de obra vencido</small></div></div>${sec.join("")}`}
@@ -355,22 +361,37 @@ $("#p-box").addEventListener("click",ev=>{if(ev.target.closest("#p-pdf")){pendPD
 $("#p-box").addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;const r=ev.target.closest("tr[data-id]");if(r)openFicha(r.dataset.id)});
 
 async function pendPDF(){const m=$("#p-pm");if(!PD)return;try{m.textContent="Armando el PDF…";
-const PW=841.89,PH=595.28,M=34,CW=PW-2*M,pages=[];let ops,y;const GR="0.4 0.45 0.48",TX="0.17 0.2 0.22",VD="0.392 0.706 0.294",AZ="0 0.408 0.498",RJ="0.64 0.23 0.22";
-const who=PD.who||"";
-const txt=(x,yy,s,sz,b,c)=>ops.push(`${c||TX} rg BT /${b?"F2":"F1"} ${sz} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td (${pdfS(s)}) Tj ET`);
+const PW=595.28,PH=841.89,M=36,CW=PW-2*M,pages=[];let ops,y;
+const COL={"":"0.118 0.165 0.188",gr:"0.365 0.408 0.431",sl:"0.294 0.353 0.392",r:"0.541 0.165 0.153",a:"0.478 0.294 0.024",v:"0.122 0.361 0.2",z:"0 0.408 0.498",vd:"0.392 0.706 0.294",ln:"0.89 0.902 0.89"};
+const TOP={r:"0.753 0.314 0.302",a:"0.851 0.545 0.071",z:"0 0.408 0.498",v:"0.392 0.706 0.294"},NUM={r:"0.639 0.231 0.22",a:"0.561 0.353 0.024",z:"0 0.408 0.498",v:"0.235 0.541 0.165"};
+const txt=(x,yy,s,sz,f,c)=>ops.push(`${c||COL[""]} rg BT /${f||"F1"} ${sz} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td (${pdfS(s)}) Tj ET`);
 const rect=(x,yy,w,h,c)=>ops.push(`${c} rg ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
-const hr=(c="0.88 0.9 0.88")=>ops.push(`${c} RG 0.5 w ${M} ${y.toFixed(2)} m ${(PW-M).toFixed(2)} ${y.toFixed(2)} l S`);
-const np=()=>{ops=[];pages.push(ops);y=PH-M;rect(0,PH-6,PW,6,VD);if(pages.length>1){txt(M,y-6,"Mis pendientes · "+who,8,0,GR);y-=16}};
-const need=h=>{if(y-h<M+16){np();return true}return false};
-let curCols=null;const head=cols=>{rect(M,y-14,CW,14,"0.29 0.35 0.39");let x=M+4;for(const [h,w] of cols){txt(x,y-10,h,7.5,1,"1 1 1");x+=w*CW}y-=16};
-np();txt(M,y-16,"Mis pendientes",20,1,"0.24 0.54 0.16");const g=`Al ${fmt(today())}`;txt(PW-M-tw(g,8.5),y-14,g,8.5,0,GR);txt(M,y-30,`${who} · Dirección de Desarrollo Eléctrico · Secretaría de Energía`,8.5,0,GR);y-=44;
-{const bw=(CW-20)/3;PD.k.forEach(([v,l],i)=>{const x=M+i*(bw+10);rect(x,y-36,bw,36,"0.95 0.96 0.94");rect(x,y-3,bw,3,i?RJ:"0.29 0.35 0.39");txt(x+10,y-22,String(v),16,1,i?RJ:TX);txt(x+10+tw(String(v),16,1)+8,y-21,l,9,0,GR)});y-=48}
-for(const S of PD.secs){need(60);y-=6;rect(M,y-14,3,14,VD);txt(M+9,y-11.5,S.nom.toUpperCase(),10,1,AZ);txt(M+9+tw(S.nom.toUpperCase(),10,1)+10,y-11.5,S.sub,8.5,0,GR);y-=20;
-for(const T of S.tabs){if(T.t){need(40);txt(M,y-10,T.t,9.5,1,TX);y-=15}if(!T.rows.length){txt(M,y-9,"Nada pendiente.",8.5,0,GR);y-=14;continue}need(34);head(T.cols);
-for(const r of T.rows){const W=r.c.map((c,i)=>wrap(c,8,T.cols[i][1]*CW-8).slice(0,3));const h=Math.max(...W.map(w=>w.length))*10+5;if(need(h+2))head(T.cols);let x=M+4;W.forEach((L,i)=>{L.forEach((l,j)=>txt(x,y-9-j*10,l,8,i===0||(r.r&&(i===T.cols.length-1||T.cols[i][0]==="Días"||T.cols[i][0]==="Esperando")),r.r&&(T.cols[i][0]==="Estado"||T.cols[i][0]==="Días"||T.cols[i][0]==="Esperando")?RJ:TX));x+=T.cols[i][1]*CW});y-=h;hr();}y-=8}}
-const objs=[];const add=s=>{objs.push(s);return objs.length};add("<< /Type /Catalog /Pages 2 0 R >>");add("");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-const kids=[];for(let i=0;i<pages.length;i++){const p=pages[i],pg=`Página ${i+1} de ${pages.length}`;p.push(`${GR} rg BT /F1 7.5 Tf ${M} 18 Td (${pdfS("Seguimiento de obras DDE · Mis pendientes")}) Tj ET`,`${GR} rg BT /F1 7.5 Tf ${(PW-M-tw(pg,7.5)).toFixed(2)} 18 Td (${pdfS(pg)}) Tj ET`);const st=p.join("\n"),z=await deflar(st);const c=add(z?`<< /Length ${z.length} /Filter /FlateDecode >>\nstream\n${z}\nendstream`:`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R >>`))}
-const fn=`Pendientes ${PD.insp||"DDE"} ${today()}`;const info=add(`<< /Title (${pdfS(fn)}) /Producer (Seguimiento de obras DDE) >>`);objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+const line=(x1,y1,x2,y2,c,w)=>ops.push(`${c} RG ${w} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
+const tit=PD.only?`Reporte de obras · ${PD.insp?"Inspector "+PD.insp:"todos los inspectores"}`:"Reporte de pendientes"+(PD.insp?` · Inspector ${PD.insp}`:"");
+const np=()=>{ops=[];pages.push(ops);rect(0,PH-4.5,PW,4.5,COL.vd);y=PH-33;if(pages.length>1){txt(M,y-8,tit,8,"F1",COL.gr);y-=22}};
+const need=h=>{if(y-h<M+20){np();return true}return false};
+np();
+const date=`Al ${fmt(today())}`;const TL=wrap(tit,21,CW-tw(date,9)-20,1);TL.forEach((l,i)=>txt(M,y-19-i*23,l,21,"F3",COL.sl));txt(PW-M-tw(date,9),y-12,date,9,"F1",COL.gr);y-=19+(TL.length-1)*23+15;
+txt(M,y,"Dirección de Desarrollo Eléctrico · Secretaría de Energía · Entre Ríos",9,"F1",COL.gr);y-=6;
+if(!PD.only&&PD.an.length){const AL=wrap("Áreas: "+PD.an.join(", "),9,CW);AL.forEach(l=>{y-=12;txt(M,y,l,9,"F1",COL.gr)})}y-=14;
+{const n=PD.k.length,g=7.5,bw=(CW-g*(n-1))/n,bh=44;PD.k.forEach(([v,l,c],i)=>{const x=M+i*(bw+g);ops.push(`${COL.ln} RG 0.75 w ${x.toFixed(2)} ${(y-bh).toFixed(2)} ${bw.toFixed(2)} ${bh} re S`);rect(x,y-2.25,bw,2.25,TOP[c]);txt(x+7.5,y-22,String(v),16.5,"F2",NUM[c]);txt(x+7.5,y-36,l,9,"F1",COL.sl)});y-=bh+20}
+let lastIns=false;
+for(const S of PD.secs){
+if(S.ins&&!lastIns&&!PD.only){need(60);txt(M,y-12,"INSPECCIÓN DE OBRAS"+(PD.insp?" · "+PD.insp.toUpperCase():""),12,"F3",COL.z);y-=24}
+lastIns=!!S.ins;
+need(50);const hs=S.ins&&!PD.only?11:12,H=S.nom.toUpperCase();txt(M,y-hs,H,hs,"F3",S.ins&&!PD.only?COL.sl:COL.z);txt(M+tw(H,hs,1)+8,y-hs,S.sub,9,"F1",COL.gr);y-=hs+10;
+if(S.falt){for(const f of S.falt){const L=wrap(`${f.n}  ${f.t}  · ${f.m}`,9,CW);need(L.length*11+2);let x=M;txt(x,y-9,f.n,9,"F2");x+=tw(f.n,9,1)+5;const rest=wrap(f.t,9,CW-(x-M)-tw(" · "+f.m,9)-4)[0]||"";txt(x,y-9,rest,9);x+=tw(rest,9)+3;txt(x,y-9,"· "+f.m,9,"F1",COL.a);y-=12}y-=12;continue}
+for(const T of S.tabs){if(!T.rows.length){txt(M,y-9,"Nada pendiente.",9,"F1",COL.gr);y-=22;continue}
+const head=()=>{let x=M;for(const [h,w] of T.cols){txt(x+6,y-11,h,9,"F2",COL.sl);x+=w*CW}y-=17;line(M,y,M+CW,y,COL.vd,1.5)};
+need(40);head();
+for(const r of T.rows){const W=r.map((c,i)=>{const cw=T.cols[i][1]*CW-12;let L=wrap(c.t||"",9,cw,c.b).slice(0,3);let gl=null;if(c.g){const last=L[L.length-1]||"",suf=" · "+c.g;if(tw(last+suf,9)<=cw)gl={i:L.length-1,x:tw(last,9)};else if(L.length<3){L.push("");gl={i:L.length-1,x:0,nl:1}}}return{L,gl}});
+const h=Math.max(...W.map(w=>w.L.length))*11+9;if(need(h+2))head();let x=M;
+W.forEach(({L,gl},i)=>{const c=r[i];L.forEach((l,j)=>l&&txt(x+6,y-12-j*11,l,9,c.b?"F2":"F1",COL[c.c||""]));if(gl)txt(x+6+gl.x,y-12-gl.i*11,(gl.nl?"":" · ")+c.g,9,"F1",COL.gr);x+=T.cols[i][1]*CW});
+y-=h;line(M,y,M+CW,y,COL.ln,0.75)}y-=20}}
+if(y<M+80)np();{const yy=M+46,w=(CW-30)/2;[["Observaciones",0],["Firma y fecha",1]].forEach(([l,i])=>{const x=M+i*(w+30);line(x,yy,x+w,yy,"0.604 0.643 0.663",0.75);txt(x,yy-12,PD.only?(i?l:"Observaciones del inspector"):l,9,"F1",COL.sl)})}
+const objs=[];const add=s=>{objs.push(s);return objs.length};add("<< /Type /Catalog /Pages 2 0 R >>");add("");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>");
+const kids=[];for(let i=0;i<pages.length;i++){const p=pages[i],pg=`Página ${i+1} de ${pages.length}`;p.push(`${COL.gr} rg BT /F1 7.5 Tf ${M} 18 Td (${pdfS("Seguimiento de obras DDE")}) Tj ET`,`${COL.gr} rg BT /F1 7.5 Tf ${(PW-M-tw(pg,7.5)).toFixed(2)} 18 Td (${pdfS(pg)}) Tj ET`);const st=p.join("\n"),z=await deflar(st);const c=add(z?`<< /Length ${z.length} /Filter /FlateDecode >>\nstream\n${z}\nendstream`:`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${c} 0 R >>`))}
+const fn=`${PD.only?"Reporte obras":"Pendientes"} ${PD.insp||"DDE"} ${today()}`;const info=add(`<< /Title (${pdfS(fn)}) /Producer (Seguimiento de obras DDE) >>`);objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
 let out="%PDF-1.4\n%\xe2\xe3\xcf\xd3\n";const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});const xr=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xr}\n%%EOF`;
 const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;m.textContent="";visorPDF(URL.createObjectURL(new Blob([u],{type:"application/pdf"})),fn+".pdf")}catch(err){m.textContent="No se pudo generar el PDF: "+(err?.message||err)}}
 
