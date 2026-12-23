@@ -208,7 +208,7 @@ $("#f-x").onclick=()=>{for(const id of["#f-tipo","#f-dist","#f-dpto","#f-d","#f-
 /* ---------- rutas ---------- */
 let view="tablero";
 function route(){const h=(location.hash||"#tablero").slice(1);if(h==="nuevo"){openFicha(null);return}
-{const nv=["pendientes","solicitudes","obras","reportes","buscar"].includes(h)?h:"tablero";if(nv!==view)for(const k in MS)if(MS[k])MS[k].dep=null;view=nv}
+{const nv=["pendientes","solicitudes","obras","reportes","buscar"].includes(h)?h:"tablero";if(nv!==view){for(const k in MS)if(MS[k])MS[k].dep=null;pSel=null;pInsp=null}view=nv}
 for(const k of["tablero","pendientes","solicitudes","obras","reportes","buscar"]){$("#v-"+k).hidden=k!==view;const n=$("#n-"+k);if(n)n.classList.toggle("on",k===view)}
 $("#filt").hidden=view==="buscar";$("#f-tg").hidden=view==="buscar";render()}
 addEventListener("hashchange",route);
@@ -310,14 +310,14 @@ function render(){if(view==="tablero"){tablero();drawMap("m-tab",curL())}if(view
 /* ---------- mis pendientes ---------- */
 const PAREAS=[["mesa","Mesa de entradas y documentación",["ingreso","doc"]],["tecnica","Control técnico-presupuestario",["tecnica","costos"]],["legales","Legales",["legal_doc","legal_cont"]],["dde","Contratos y correcciones (DDE)",["contratos","correc","definitivos"]],["contable","Contable",["contable"]],["firmas","Firmas, convenios y decretos",["firma_us","firma_se","firma_dist","inspector","decreto"]],["insp","Inspección de obras",["ejecucion","certif"]],["pagos","Anticipos y pagos",["ant_pagos","ant_adm","ant_tgp","pago_ini","pago_adm","pago_tgp"]]];
 const misAreas=()=>miPerfil.admin||esAdmin?PAREAS.map(a=>a[0]):(miPerfil.areas||[]);
-let pSel=null,pInsp=null,PD=null;try{pSel=JSON.parse(localStorage.getItem("dde-pend")||"null")}catch(_){}
+let pSel=null,pInsp=null,PD=null;
 const ultNota=e=>{const c=(e.coms||[]).filter(x=>x.et===e.et).slice(-1)[0];return c?`${c.t} <span class="mut">(${fmt(c.f)})</span>`:`<span class="mut">—</span>`};
 function pendientes(){const box=$("#p-box"),mine=misAreas();
 if(!mine.length){box.innerHTML=`<div class="empty">Todavía no tenés áreas asignadas. Pedile a quien administra la app que te las marque en “Usuarios y datos”.</div>`;return}
-const sel=(pSel||mine).filter(k=>mine.includes(k));const S=sel.length?sel:mine;const adm=miPerfil.admin||esAdmin;
+const S=(pSel||mine).filter(k=>mine.includes(k));const adm=miPerfil.admin||esAdmin;
 if(pInsp==null)pInsp=adm?"":(miPerfil.insp||"");
 const L=base(F());const ins=[...new Set(exps.filter(isObra).map(e=>e.insp).filter(Boolean))].sort();
-const sec=[];let tot=0,lat=0,venc=0;PD={secs:[],insp:pInsp};
+const sec=[];let tot=0,lat=0,venc=0;const hi=S.includes("insp")&&pInsp,an=S.map(k=>PAREAS.find(x=>x[0]===k)[1]);PD={secs:[],insp:hi?pInsp:"",who:hi&&S.length===1?`Inspector ${pInsp}`:an.length>3?`${an.length} áreas`:an.join(", ")+(hi?` · Inspector ${pInsp}`:"")};
 for(const [k,nom,ets] of PAREAS){if(!S.includes(k))continue;let R=L.filter(e=>ets.includes(e.et));
 if(k==="insp"){if(pInsp)R=R.filter(e=>U(e.insp)===U(pInsp));
 const ej=R.filter(e=>e.et==="ejecucion").map(e=>{const el=e.iniObra?days(e.iniObra):null,rest=el!=null&&e.plazo?e.plazo-el:null;return{e,rest}}).sort((a,b)=>(a.rest??1e9)-(b.rest??1e9));
@@ -335,16 +335,16 @@ PD.secs.push({nom,sub:`${R.length} expedientes${n30?`, ${n30} con más de ${LIM}
 sec.push(`<div class="psec"><h2 class="sec">${nom} <small class="mut">${R.length}${n30?` · <b class="red">${n30} con más de ${LIM} días</b>`:""}</small></h2>
 ${R.length?`<div class="scroll"><table class="stack"><thead><tr><th>Exp.</th><th>Solicitante / obra</th><th>Etapa</th><th>Desde</th><th>Días</th><th>Última nota</th></tr></thead><tbody>${R.map(({e,d})=>`<tr class="row ${RC(e)}" tabindex="0" data-id="${esc(e.id)}"><td class="num">${esc(e.n||"s/n")}</td><td>${esc(e.tit)}</td><td>${esc(label(e.et))}</td><td>${fmt(e.desde)||`<span class="mut">sin fecha</span>`}</td><td>${d==null?"—":`<b class="${d>LIM?"red":""}">${d}</b>`}</td><td>${ultNota(e)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="mut">Nada pendiente en esta área.</p>`}</div>`)}
 PD.k=[[tot,"pendientes"],[lat,`trabados (+${LIM} días)`],[venc,"obras vencidas"]];
-box.innerHTML=`<div style="float:right;text-align:right;margin:-52px 0 6px 8px"><button class="sec" id="p-pdf">🖨 Ver / imprimir reporte (PDF)</button><br><small id="p-pm" class="mut"></small></div><p class="mut" style="margin:0 0 8px">${adm?"Como administrador ves todas las áreas. ":""}Tildá las áreas que querés ver; la elección queda guardada en este navegador. Los filtros de arriba también se aplican.</p>
-<div class="pchips">${mine.map(k=>{const a=PAREAS.find(x=>x[0]===k);return`<label class="pchip"><input type="checkbox" data-parea="${k}"${S.includes(k)?" checked":""}> ${a[1]}</label>`}).join("")}</div>
-<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi" style="--c:#4b5a64"><span>Pendientes</span><b>${tot}</b><small>en las áreas elegidas</small></div><div class="kpi" style="--c:#c0504d"><span>Trabados</span><b>${lat}</b><small>más de ${LIM} días en la misma etapa</small></div><div class="kpi" style="--c:#c0504d"><span>Obras vencidas</span><b>${venc}</b><small>plazo de obra vencido</small></div></div>${sec.join("")}`}
-document.addEventListener("change",ev=>{if(ev.target.matches?.("[data-parea]")){const mine=misAreas();const cur=new Set((pSel||mine).filter(k=>mine.includes(k)));ev.target.checked?cur.add(ev.target.dataset.parea):cur.delete(ev.target.dataset.parea);pSel=[...cur];try{localStorage.setItem("dde-pend",JSON.stringify(pSel))}catch(_){}render()}if(ev.target.matches?.("[data-pinsp]")){pInsp=ev.target.value;render()}});
+box.innerHTML=`<div style="float:right;text-align:right;margin:-52px 0 6px 8px"><button class="sec" id="p-pdf">🖨 Ver / imprimir reporte (PDF)</button><br><small id="p-pm" class="mut"></small></div><p class="mut" style="margin:0 0 8px">${adm?"Como administrador ves todas las áreas. ":""}Tildá las áreas que querés ver. Los filtros de arriba también se aplican.</p>
+<div class="pchips">${adm?`<label class="pchip"><input type="checkbox" data-pall${S.length===mine.length?" checked":""}> Todos</label>`:""}${mine.map(k=>{const a=PAREAS.find(x=>x[0]===k);return`<label class="pchip"><input type="checkbox" data-parea="${k}"${S.includes(k)?" checked":""}> ${a[1]}</label>`}).join("")}</div>
+${S.length?"":`<div class="empty">No hay áreas tildadas.</div>`}<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi" style="--c:#4b5a64"><span>Pendientes</span><b>${tot}</b><small>en las áreas elegidas</small></div><div class="kpi" style="--c:#c0504d"><span>Trabados</span><b>${lat}</b><small>más de ${LIM} días en la misma etapa</small></div><div class="kpi" style="--c:#c0504d"><span>Obras vencidas</span><b>${venc}</b><small>plazo de obra vencido</small></div></div>${sec.join("")}`}
+document.addEventListener("change",ev=>{if(ev.target.matches?.("[data-parea]")){const mine=misAreas();const cur=new Set((pSel||mine).filter(k=>mine.includes(k)));ev.target.checked?cur.add(ev.target.dataset.parea):cur.delete(ev.target.dataset.parea);pSel=[...cur];render()}if(ev.target.matches?.("[data-pall]")){pSel=ev.target.checked?null:[];render()}if(ev.target.matches?.("[data-pinsp]")){pInsp=ev.target.value;render()}});
 $("#p-box").addEventListener("click",ev=>{if(ev.target.closest("#p-pdf")){pendPDF();return}if(ev.target.closest("a[href],select,input,label,button"))return;const r=ev.target.closest("tr[data-id]");if(r)openFicha(r.dataset.id)});
 $("#p-box").addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;const r=ev.target.closest("tr[data-id]");if(r)openFicha(r.dataset.id)});
 
 async function pendPDF(){const m=$("#p-pm");if(!PD)return;try{m.textContent="Armando el PDF…";
 const PW=841.89,PH=595.28,M=34,CW=PW-2*M,pages=[];let ops,y;const GR="0.4 0.45 0.48",TX="0.17 0.2 0.22",VD="0.392 0.706 0.294",AZ="0 0.408 0.498",RJ="0.64 0.23 0.22";
-const who=PD.insp?`Inspector ${PD.insp}`:(miPerfil.admin||esAdmin)?"Todas las áreas elegidas":(user&&names[me])||"";
+const who=PD.who||"";
 const txt=(x,yy,s,sz,b,c)=>ops.push(`${c||TX} rg BT /${b?"F2":"F1"} ${sz} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td (${pdfS(s)}) Tj ET`);
 const rect=(x,yy,w,h,c)=>ops.push(`${c} rg ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
 const hr=(c="0.88 0.9 0.88")=>ops.push(`${c} RG 0.5 w ${M} ${y.toFixed(2)} m ${(PW-M).toFixed(2)} ${y.toFixed(2)} l S`);
