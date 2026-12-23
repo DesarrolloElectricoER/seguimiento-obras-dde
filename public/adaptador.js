@@ -44,7 +44,10 @@
 .dde-ov{position:fixed;inset:0;z-index:100;background:var(--bg,#fff);display:grid;place-items:center;padding:20px;overflow:auto}
 .dde-ov.dde-modal{background:rgba(0,0,0,.45);place-items:start center}
 .dde-card{background:var(--bg,#fff);color:var(--ink,#2b3338);border:1px solid var(--line,#dde2dc);border-radius:10px;padding:26px 24px;width:min(420px,100%);box-shadow:0 10px 40px rgba(0,0,0,.15)}
-.dde-card.dde-ancha{width:min(860px,100%)}
+.dde-card.dde-ancha{width:min(1140px,100%)}
+.dde-tw{overflow-x:auto}
+.dde-tabla td.dde-em{font-size:13px;word-break:break-all;min-width:140px}
+.dde-tabla .dde-acc{display:flex;flex-direction:column;gap:4px;align-items:flex-start;white-space:nowrap}
 .dde-card h2{margin:0 0 6px;font-family:Faustina,Georgia,serif}
 .dde-card p{margin:0 0 14px;color:var(--mut,#66737b)}
 .dde-card label{display:block;margin:10px 0;font-weight:500}
@@ -65,6 +68,13 @@
 .dde-fila label{flex:1 1 160px;margin:6px 0}
 .dde-sep{border:0;border-top:1px solid var(--line,#dde2dc);margin:18px 0}
 .dde-card input[type=checkbox]{width:20px;height:20px;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--gr2,#3f8a2b)}
+@media(max-width:900px){
+.dde-tabla thead{display:none}.dde-tabla,.dde-tabla tbody{display:block}
+.dde-tabla tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--line,#dde2dc)}
+.dde-tabla td{border:0;padding:0}.dde-tabla td:first-child,.dde-tabla td:nth-child(2),.dde-tabla td:last-child{grid-column:1/-1}
+.dde-tabla td[data-dde-l]::after{content:attr(data-dde-l);margin-left:2px}
+.dde-tabla .dde-acc{flex-direction:row;gap:16px}
+}
 @media(max-width:600px){
 .dde-user{width:100%;justify-content:flex-end;gap:14px;font-size:13px}.dde-user>span{display:none}
 .dde-ov{padding:10px}.dde-card{padding:18px 16px}.dde-fila label{flex-basis:100%}
@@ -244,14 +254,14 @@
       const { data, error } = await sb.from("perfiles").select("*").order("creado");
       const L = d.querySelector("[data-dde-l]");
       if (error) { L.textContent = "Error: " + error.message; return; }
-      L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th>Áreas (Mis pendientes)</th><th>Inspector</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-dde-id="${p.id}">
-        <td><input type="text" value="${esc(p.nombre)}" data-dde-f="nombre" style="width:100%;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
-        <td>${esc(p.email || "")}</td>
+      L.innerHTML = `<div class="dde-tw"><table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th>Áreas (Mis pendientes)</th><th>Inspector</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-dde-id="${p.id}">
+        <td><input type="text" value="${esc(p.nombre)}" data-dde-f="nombre" style="width:100%;min-width:150px;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
+        <td class="dde-em">${esc(p.email || "")}</td>
         <td data-dde-l="Habilitado"><input type="checkbox" data-dde-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
         <td data-dde-l="Administrador"><input type="checkbox" data-dde-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
         <td data-dde-l="Áreas">${p.admin ? `<span class="mut">Todas (administrador)</span>` : `<details><summary>${(p.areas || []).length ? (p.areas || []).map((a) => (AREAS.find((x) => x[0] === a) || [a, a])[1]).join(", ") : "Ninguna"}</summary><div style="display:flex;flex-direction:column;gap:4px;padding:6px 0">${AREAS.map(([k, l]) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-dde-ar="${k}" ${(p.areas || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></details>`}</td>
-        <td data-dde-l="Inspector"><input type="text" list="dde-insp" value="${esc(p.insp || "")}" data-dde-f="insp" placeholder="Solo si inspecciona" style="width:100%;min-width:110px;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
-        <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-dde-k>Nueva contraseña</button> · <button class="dde-lnk" data-dde-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table><datalist id="dde-insp">${INSP.map((x) => `<option value="${x}">`).join("")}</datalist>`;
+        <td data-dde-l="Inspector"><input type="text" list="dde-insp" value="${esc(p.insp || "")}" data-dde-f="insp" placeholder="Si inspecciona" style="width:100%;min-width:120px;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
+        <td>${p.id === perfil.id ? `<span class="mut">(vos)</span>` : `<div class="dde-acc"><button class="dde-lnk" data-dde-k>Nueva contraseña</button><button class="dde-lnk" data-dde-b>Borrar</button></div>`}</td></tr>`).join("")}</tbody></table></div><datalist id="dde-insp">${INSP.map((x) => `<option value="${x}">`).join("")}</datalist>`;
       for (const tr of L.querySelectorAll("tr[data-dde-id]")) {
         const id = tr.dataset.ddeId;
         for (const cb of tr.querySelectorAll("[data-dde-ar]")) cb.onchange = async () => {
