@@ -208,7 +208,7 @@ $("#f-x").onclick=()=>{for(const id of["#f-tipo","#f-dist","#f-dpto","#f-d","#f-
 /* ---------- rutas ---------- */
 let view="tablero";
 function route(){const h=(location.hash||"#tablero").slice(1);if(h==="nuevo"){openFicha(null);return}
-view=["pendientes","solicitudes","obras","reportes","buscar"].includes(h)?h:"tablero";
+{const nv=["pendientes","solicitudes","obras","reportes","buscar"].includes(h)?h:"tablero";if(nv!==view)for(const k in MS)if(MS[k])MS[k].dep=null;view=nv}
 for(const k of["tablero","pendientes","solicitudes","obras","reportes","buscar"]){$("#v-"+k).hidden=k!==view;const n=$("#n-"+k);if(n)n.classList.toggle("on",k===view)}
 $("#filt").hidden=view==="buscar";$("#f-tg").hidden=view==="buscar";render()}
 addEventListener("hashchange",route);
