@@ -162,6 +162,7 @@
     const n = document.querySelector(".dde-user span");
     if (n) n.textContent = perfil.nombre || perfil.email;
     guardarCache();
+    window.dispatchEvent(new Event("dde-perfil"));
   }
 
   function sinHabilitar(error) {
@@ -210,6 +211,8 @@
   }
 
   // ---------- panel de administración ----------
+  const AREAS = [["mesa", "Mesa de entradas y documentación"], ["tecnica", "Control técnico-presupuestario"], ["legales", "Legales"], ["dde", "Contratos y correcciones (DDE)"], ["contable", "Contable"], ["firmas", "Firmas, convenios y decretos"], ["insp", "Inspección de obras"], ["pagos", "Anticipos y pagos"]];
+  const INSP = ["Alippi", "Díaz Rojo", "Gabas", "Ruaimi", "Ugarte"];
   async function panelAdmin() {
     const d = capa(`<div class="dde-card dde-ancha">
       <div class="dde-fila" style="justify-content:space-between;align-items:center"><h2>Usuarios y datos</h2><button class="dde-btn dde-sec" data-dde-x>Cerrar</button></div>
@@ -241,18 +244,28 @@
       const { data, error } = await sb.from("perfiles").select("*").order("creado");
       const L = d.querySelector("[data-dde-l]");
       if (error) { L.textContent = "Error: " + error.message; return; }
-      L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-dde-id="${p.id}">
+      L.innerHTML = `<table class="dde-tabla"><thead><tr><th>Nombre</th><th>Email</th><th>Habilitado</th><th>Admin</th><th>Áreas (Mis pendientes)</th><th>Inspector</th><th></th></tr></thead><tbody>${data.map((p) => `<tr data-dde-id="${p.id}">
         <td><input type="text" value="${esc(p.nombre)}" data-dde-f="nombre" style="width:100%;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
         <td>${esc(p.email || "")}</td>
         <td data-dde-l="Habilitado"><input type="checkbox" data-dde-f="activo" ${p.activo ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
         <td data-dde-l="Administrador"><input type="checkbox" data-dde-f="admin" ${p.admin ? "checked" : ""} ${p.id === perfil.id ? "disabled" : ""}></td>
-        <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-dde-k>Nueva contraseña</button> · <button class="dde-lnk" data-dde-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table>`;
+        <td data-dde-l="Áreas">${p.admin ? `<span class="mut">Todas (administrador)</span>` : `<details><summary>${(p.areas || []).length ? (p.areas || []).map((a) => (AREAS.find((x) => x[0] === a) || [a, a])[1]).join(", ") : "Ninguna"}</summary><div style="display:flex;flex-direction:column;gap:4px;padding:6px 0">${AREAS.map(([k, l]) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-dde-ar="${k}" ${(p.areas || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></details>`}</td>
+        <td data-dde-l="Inspector"><input type="text" list="dde-insp" value="${esc(p.insp || "")}" data-dde-f="insp" placeholder="Solo si inspecciona" style="width:100%;min-width:110px;font:inherit;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td>
+        <td style="white-space:nowrap">${p.id === perfil.id ? "(vos)" : `<button class="dde-lnk" data-dde-k>Nueva contraseña</button> · <button class="dde-lnk" data-dde-b>Borrar</button>`}</td></tr>`).join("")}</tbody></table><datalist id="dde-insp">${INSP.map((x) => `<option value="${x}">`).join("")}</datalist>`;
       for (const tr of L.querySelectorAll("tr[data-dde-id]")) {
         const id = tr.dataset.ddeId;
+        for (const cb of tr.querySelectorAll("[data-dde-ar]")) cb.onchange = async () => {
+          const areas = [...tr.querySelectorAll("[data-dde-ar]:checked")].map((x) => x.dataset.ddeAr);
+          const { error } = await sb.from("perfiles").update({ areas }).eq("id", id);
+          m.className = "dde-msg" + (error ? "" : " ok");
+          m.textContent = error ? "No se pudo guardar: " + error.message : "Guardado.";
+          const sm = tr.querySelector("summary"); if (sm && !error) sm.textContent = areas.length ? areas.map((a) => (AREAS.find((x) => x[0] === a) || [a, a])[1]).join(", ") : "Ninguna";
+        };
         for (const inp of tr.querySelectorAll("[data-dde-f]")) {
           inp.onchange = async () => {
-            const v = inp.type === "checkbox" ? inp.checked : inp.value.trim();
+            const v = inp.type === "checkbox" ? inp.checked : inp.value.trim() || (inp.dataset.ddeF === "insp" ? null : "");
             const { error } = await sb.from("perfiles").update({ [inp.dataset.ddeF]: v }).eq("id", id);
+            if (!error && inp.dataset.ddeF === "admin") lista();
             m.className = "dde-msg" + (error ? "" : " ok");
             m.textContent = error ? "No se pudo guardar: " + error.message : "Guardado.";
           };
@@ -438,6 +451,7 @@
   const user = {
     id: async () => perfil.id,
     isOwner: async () => !!perfil.admin,
+    perfil: async () => ({ admin: !!perfil.admin, areas: perfil.areas || [], insp: perfil.insp || "" }),
     async profiles(ids) {
       const out = {};
       const pedir = ids.filter((i) => UUID.test(i) && !(i in nombres));

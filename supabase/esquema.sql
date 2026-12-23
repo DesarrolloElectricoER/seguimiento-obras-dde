@@ -7,7 +7,9 @@ create table public.perfiles (
   email text,
   admin boolean not null default false,
   activo boolean not null default false,
-  creado timestamptz not null default now()
+  creado timestamptz not null default now(),
+  areas text[] not null default '{}',  -- áreas de "Mis pendientes"
+  insp text                             -- nombre de inspector, si inspecciona
 );
 
 create table public.exps (
